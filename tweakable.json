@@ -1,0 +1,29 @@
+{
+  "slug": "tweakable-audio-player",
+  "targetKit": {
+    "slug": "tweakable-desktop",
+    "majorVersion": "1"
+  },
+  "name": "Tweakable Audio Player",
+  "shortName": "Audio Player",
+  "description": "Music player",
+  "version": "2.25.105",
+  "icon": "assets/taskbar-icon.png",
+  "dataDump": {
+    "skipTables": ["playlist_items"]
+  },
+  "fileExtensions": ["mp3", "flac", "wav", "ogg", "aac", "m3u", "m3u8", "pls"],
+  "build": {
+    "command": "npm run build"
+  },
+  "server": {
+    "entry": "build/index.js"
+  },
+  "dev": {
+    "command": "vite dev"
+  },
+  "licensing": {
+    "paid": true,
+    "proSince": "2026-10-25"
+  }
+}
