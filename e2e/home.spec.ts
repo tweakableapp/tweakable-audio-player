@@ -11,6 +11,10 @@ import { join } from 'node:path';
 // shape for your own screens and flows. Run with `npm run test:e2e` (after a
 // one-time `npx playwright install chromium`).
 
+// The tests share one database (one playlist, one set of settings): they run
+// one after the other, so none sees another's changes half way.
+test.describe.configure({ mode: 'default' });
+
 test('shows the audio player layout', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Streams' })).toBeVisible();
@@ -74,7 +78,8 @@ test("the Playlist bar's open files button enqueues or plays picked files", asyn
     (window as any).tweakable = { pathForFile: (f: File) => `${folder}/${f.name}` };
   }, dir);
   await page.goto('/');
-  const rows = page.locator('.ui-row');
+  // The Playlist's rows only: the Streams list has rows too (sample radios).
+  const rows = page.getByRole('region', { name: 'Playlist' }).locator('.ui-row');
   const pick = async (choice: string, files: string[]) => {
     await page.getByRole('button', { name: 'Open files' }).click();
     const chooser = page.waitForEvent('filechooser');
@@ -117,4 +122,55 @@ test('Settings > Appearance hides the open files button', async ({ page }) => {
   await expect(button).toHaveCount(0);
 
   await page.request.put('/api/settings/open-files-button', { data: { on: true } });
+});
+
+/**
+ * A short MP3 file at `path` whose ID3v2.3 tag holds many text frames, so its
+ * Info dialog is a long one.
+ */
+function writeTaggedMp3(path: string) {
+  const ids = ['TIT2', 'TPE1', 'TALB', 'TPE2', 'TCOM', 'TCON', 'TPUB', 'TCOP', 'TENC', 'TEXT'];
+  const frames = ids.map((id) => {
+    // A text frame: its id, its size, two flag bytes, then the Latin-1 text.
+    const text = Buffer.from(`\0A long ${id} value. `.repeat(6), 'latin1').subarray(0, 120);
+    const head = Buffer.alloc(10);
+    head.write(id, 0, 'latin1');
+    head.writeUInt32BE(text.length, 4);
+    return Buffer.concat([head, text]);
+  });
+  const body = Buffer.concat(frames);
+  const size = [21, 14, 7, 0].map((shift) => (body.length >> shift) & 0x7f);
+  const tag = Buffer.from([0x49, 0x44, 0x33, 3, 0, 0, ...size]);
+
+  // A few silent MPEG-1 Layer III frames (128 kbit/s, 44.1 kHz: 417 bytes).
+  const frame = Buffer.alloc(417);
+  frame.set([0xff, 0xfb, 0x90, 0x00]);
+  writeFileSync(path, Buffer.concat([tag, body, ...Array.from({ length: 8 }, () => frame)]));
+}
+
+test('Info > Remove ID3 tags scrolls the dialog to its confirmation buttons', async ({ page }) => {
+  // A window too short for the dialog: it scrolls.
+  await page.setViewportSize({ width: 900, height: 420 });
+  const dir = mkdtempSync(join(tmpdir(), 'audio-e2e-'));
+  writeTaggedMp3(join(dir, 'tagged.mp3'));
+  const added = await page.request.post('/api/playlist?lang=en', {
+    data: { paths: [join(dir, 'tagged.mp3')], replace: true },
+  });
+  expect(added.ok()).toBeTruthy();
+
+  await page.goto('/');
+  const playlist = page.getByRole('region', { name: 'Playlist' });
+  await playlist.locator('.ui-row').first().click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Info' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Remove ID3 tags' }).click();
+
+  // The question takes room above the buttons: they stay in sight, whole.
+  await expect(dialog.getByText('this cannot be undone')).toBeInViewport();
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeInViewport({ ratio: 1 });
+  await expect(dialog.getByRole('button', { name: 'Remove', exact: true })).toBeInViewport({
+    ratio: 1,
+  });
+
+  await page.request.delete('/api/playlist?lang=en');
 });

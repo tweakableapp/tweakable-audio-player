@@ -14,9 +14,12 @@
   // When the file has ID3 tags, "Remove ID3 tags" takes them off (DELETE
   // /api/playlist/<id>/id3, the file is rewritten), after a confirmation shown
   // in the dialog itself; the playlist then shows the track as its other tags -
-  // or its file name - say, and the info is read again.
+  // or its file name - say, and the info is read again. The question and its
+  // buttons come at the end of the dialog, which is scrolled there: with many
+  // tags the dialog is taller than the window.
   //============================================================================
 
+  import { tick } from 'svelte';
   import { getAppContext } from '$lib/common/context.svelte';
   import type { ItemInfo, PlaylistItem } from '$lib/common/playlist';
   import type { Playback } from './playback.svelte';
@@ -34,6 +37,7 @@
   let error = $state('');
   let confirming = $state(false);
   let removing = $state(false);
+  let actions: HTMLDivElement | undefined = $state();
 
   const url = (p: string) => `/api/playlist/${item.id}/${p}?lang=${context.getCurrentLang()}`;
 
@@ -71,6 +75,18 @@
         "Le site n'a pas pu être ouvert dans le navigateur.",
       );
     }
+  }
+
+  /**
+   * Ask to confirm the removal, and scroll the dialog (Dialog.svelte's card is
+   * what scrolls) to its end: the question takes room above the buttons, which
+   * would push them out of sight.
+   */
+  async function askToRemoveId3() {
+    confirming = true;
+    await tick();
+    const card = actions?.closest('[role="dialog"]');
+    card?.scrollTo({ top: card.scrollHeight });
   }
 
   async function removeId3() {
@@ -144,7 +160,7 @@
     </p>
   {/if}
 
-  <div class="ui-actions">
+  <div class="ui-actions" bind:this={actions}>
     {#if confirming}
       <button class="ui-btn" type="button" onclick={() => (confirming = false)}>
         {context.t('Cancel', 'Annuler')}
@@ -158,7 +174,7 @@
           class="ui-btn danger left"
           type="button"
           disabled={removing}
-          onclick={() => (confirming = true)}
+          onclick={() => void askToRemoveId3()}
         >
           {removing
             ? context.t('Removing…', 'Retrait…')
