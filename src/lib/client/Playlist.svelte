@@ -21,7 +21,8 @@
   //   Enter) plays an item; Delete removes the selected ones. A right-click
   //   opens a menu: Play, Info (ItemInfoDialog: the file / stream, its format
   //   and tags - and, for ID3 tags, "Remove ID3 tags"), Open folder (an audio
-  //   file: shown in the OS file manager), Remove, Clear the playlist.
+  //   file: shown in the OS file manager), Remove, Clear the playlist (after a
+  //   ConfirmDialog).
   // - The item being played is marked (a slate-blue fill, a bar on its left,
   //   bold) and kept in view.
   // - Ctrl/Cmd + wheel over it zooms the list only (`zoom`, kept by the page
@@ -58,6 +59,7 @@
   import { FileDropZone, pathsOf } from './fileDrop.svelte';
   import ContextMenu, { type MenuItem } from './ContextMenu.svelte';
   import ItemInfoDialog from './ItemInfoDialog.svelte';
+  import ConfirmDialog from './ConfirmDialog.svelte';
   import Icon from './Icon.svelte';
   import Tooltip from './Tooltip.svelte';
   import { HoverTip } from './hoverTip.svelte';
@@ -648,6 +650,11 @@
    */
   let infoItem: PlaylistItem | null = $state(null);
 
+  /**
+   * True while "Clear the playlist" waits for its confirmation.
+   */
+  let confirmClear = $state(false);
+
   const menuItems = (item: PlaylistItem): MenuItem[] => [
     { label: context.t('Play', 'Lire'), onSelect: () => playback.play(item) },
     { label: context.t('Info', 'Infos'), onSelect: () => (infoItem = item) },
@@ -673,7 +680,7 @@
     {
       label: context.t('Clear the playlist', 'Vider la liste de lecture'),
       danger: true,
-      onSelect: () => void clearAll(),
+      onSelect: () => (confirmClear = true),
     },
   ];
 </script>
@@ -880,6 +887,20 @@
 
 {#if infoItem}
   <ItemInfoDialog item={infoItem} {playback} onclose={() => (infoItem = null)} />
+{/if}
+
+{#if confirmClear}
+  <ConfirmDialog
+    title={context.t('Clear the playlist', 'Vider la liste de lecture')}
+    message={context.t(
+      'Remove every item from the playlist? Your files stay where they are.',
+      'Retirer tous les éléments de la liste ? Vos fichiers restent où ils sont.',
+    )}
+    confirmLabel={context.t('Clear', 'Vider')}
+    danger
+    onconfirm={() => void clearAll()}
+    onclose={() => (confirmClear = false)}
+  />
 {/if}
 
 <style>

@@ -7,7 +7,7 @@
   "name": "Tweakable Audio Player",
   "shortName": "Audio Player",
   "description": "Music player",
-  "version": "2.25.107",
+  "version": "2.25.108",
   "icon": "assets/taskbar-icon.png",
   "dataDump": {
     "skipTables": ["playlist_items"]
