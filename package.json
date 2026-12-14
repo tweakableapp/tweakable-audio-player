@@ -1,6 +1,6 @@
 {
   "name": "tweakable-audio-player",
-  "version": "2.25.108",
+  "version": "2.25.110",
   "private": true,
   "type": "module",
   "description": "Tweakable Audio Player: a malleable Tweakable music player (playlists, online radio streams, stream recording) - a full-stack SvelteKit app with its own Node backend + SQLite database, and its own Electron main process.",
