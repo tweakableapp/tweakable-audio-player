@@ -17,6 +17,7 @@ import {
   getLang,
   getLayout,
   getOpenFilesButton,
+  getReplayGainSettings,
   getResume,
   getVolume,
 } from '$lib/server/settings/settingsService';
@@ -39,6 +40,7 @@ export const load: PageServerLoad = async () => {
     streams: await listStreams(context),
     resume: resume && playlist.some((it) => it.id === resume.itemId) ? resume : null,
     volume: await getVolume(context),
+    replayGain: await getReplayGainSettings(context),
     openFilesButton: await getOpenFilesButton(context),
   };
 };

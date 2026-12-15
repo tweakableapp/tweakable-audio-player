@@ -13,6 +13,8 @@ Tweakable Audio Player - a desktop music player for local audio files and online
 
 - The Player: one <audio> element. Album art (embedded, else a cover file next to the track, src/lib/server/covers/coverService.ts), seek, Previous / Play-Pause / Stop / Next, volume. Files dropped on the Player replace the playlist and play. The track + position (/api/settings/resume) and the volume (/api/settings/volume) are remembered.
 
+- ReplayGain (Settings > Playback; /api/settings/replaygain: mode off / track / album + a pre-amplification in dB; track gain by default): when a track starts, the backend reads its gain from its tags (/api/playlist/<id>/replaygain, src/lib/server/playlist/replayGain.ts: REPLAYGAIN_TRACK_GAIN / _ALBUM_GAIN in any kind of tag, Opus R128_*), and the Player multiplies its volume by it (src/lib/common/replayGain.ts), capped at 100% (an <audio> element cannot go higher - no Web Audio, so the radio streams stay untouched). While on, a track starts once its gain is known. Read at play time, never stored: tracks added before, or tagged later, get it too.
+
 - Streams (streams table): radios (name, URL, optional site and image) and separator lines. A fresh install starts with a few example radios (SAMPLE_STREAMS in src/lib/server/streams/sampleStreams.ts, images beside it in samples/): seedSampleStreamsOnce adds them on the home page's load, once, and only into an empty list (the sampleStreamsSeeded setting) - never as a migration. Double-click replaces the playlist with the stream. While one plays, the Player asks the backend every 15 s for the in-stream "Artist - Title". A .pls / .m3u link is a list of mirror addresses the Player tries in turn (?try=N); an HLS (.m3u8) stream plays through hls.js, proxied by the backend, with no title and no recording.
 
 - Recording a stream (the red button, non-HLS only): the backend writes the audio as it comes, no re-encoding, into the folder from Settings > Recording. Every 30 minutes "Continue recording?" is asked (ContinueRecordingDialog.svelte); unanswered within a minute, the backend stops it by itself - keep that guard.
@@ -30,7 +32,7 @@ Tweakable Audio Player - a desktop music player for local audio files and online
 
 RULES THAT MATTER (DO NOT REGRESS THEM)
 
-- The backend serves and contacts only what is in the playlist. /api/playlist/<id>/audio serves only a playlist item's file; stream, now-playing, hls and /api/recording work only for a stream item; the HLS proxy fetches only the stream's own hosts. None may become a way to read any file or reach any address.
+- The backend serves and contacts only what is in the playlist. /api/playlist/<id>/audio serves only a playlist item's file, and replaygain reads only a playlist track's tags; stream, now-playing, hls and /api/recording work only for a stream item; the HLS proxy fetches only the stream's own hosts. None may become a way to read any file or reach any address.
 
 - A playlist item's id is never reused (AUTOINCREMENT): Chromium caches /api/playlist/<id>/audio by URL, so a reused id would play the old song.
 
@@ -57,11 +59,11 @@ License header: the files that came with this app start with two comment lines, 
 
 - electron/main.cjs - the window (bounds in window-state.json), the backend's supervision (backend-supervise.cjs, backend-guard.cjs), zoom, theme, the tray, opening a site in the browser. electron/audio-player.cjs - the app's own main-process part: the global media shortcuts, the folder picker, "show in folder". electron/preload.cjs bridges them onto window.tweakable.*.
 
-- src/routes/api/ - playlist/ (items, order, remove, and per item: audio, cover, info, id3, stream, now-playing, hls), streams/, recording/, settings/. The page passes ?lang=, so errors come back in its language.
+- src/routes/api/ - playlist/ (items, order, remove, and per item: audio, cover, info, id3, replaygain, stream, now-playing, hls), streams/, recording/, settings/. The page passes ?lang=, so errors come back in its language.
 
 - src/lib/common/ - the i18n context, audio.ts, playlist.ts, streams.ts, hls.ts, shortcutKeys.ts (the global shortcuts' keys: a key press -> an accelerator, shown on screen).
 
-- src/lib/client/ - playback.svelte.ts (the ONE Playback the page hands to the Playlist and the Player), recording.svelte.ts + playerRecording.svelte.ts (the record button's rules and note), fileDrop.svelte.ts (the drop zones; a drop anywhere else is refused), the components (the Player uses PlayState and VolumeControl; every modal goes through Dialog / ConfirmDialog, every icon is in Icon.svelte), and ui.css (tokens - --assistant = the Assistant orange, --record = the recording red - and the ui-* primitives, e.g. ui-ctl = a round player control). Reuse them for new UI.
+- src/lib/client/ - playback.svelte.ts (the ONE Playback the page hands to the Playlist and the Player), recording.svelte.ts + playerRecording.svelte.ts (the record button's rules and note), fileDrop.svelte.ts (the drop zones; a drop anywhere else is refused), the components (the Player uses PlayState and VolumeControl; every modal goes through Dialog / ConfirmDialog - its title row and "X" stay on top, only the body under them scrolls -, every icon is in Icon.svelte), and ui.css (tokens - --assistant = the Assistant orange, --record = the recording red - and the ui-* primitives, e.g. ui-ctl = a round player control). Reuse them for new UI.
 
 - src/lib/server/ - never imported by client code: playlist/ (service, repository, playlistFile.ts, audioResponse.ts, id3.ts, itemInfo.ts), streams/ (service, repository, streamResolver.ts, icyMetadata.ts, hlsProxy.ts), recording/recorder.ts, covers/, settings/.
 
@@ -97,7 +99,7 @@ data.db lives in this folder (code + data = one movable folder). Tables: playlis
 
 - Insert-then-read-back is one statement (INSERT ... RETURNING).
 
-- settings is a key -> value store (layout - each save is MERGED into it -, language, aurora, the open files button, recording folder, resume point, volume): the database, not localStorage, because the page's origin changes each launch. Main-process preferences (theme, zoom, the tray icon / zoom control / Show app version / Show Tweakable versions switches, the language the page reports, the shortcuts) live in app-prefs.json.
+- settings is a key -> value store (layout - each save is MERGED into it -, language, aurora, the open files button, recording folder, resume point, volume, ReplayGain): the database, not localStorage, because the page's origin changes each launch. Main-process preferences (theme, zoom, the tray icon / zoom control / Show app version / Show Tweakable versions switches, the language the page reports, the shortcuts) live in app-prefs.json.
 
 
 CHANGING THE DATABASE'S SHAPE (MIGRATIONS)

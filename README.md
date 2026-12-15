@@ -7,7 +7,7 @@ asking the Tweakable Assistant.
 - **A playlist** built by dropping audio files, folders or `.m3u` / `.pls` files: tags read on add,
   drag to reorder, multi-select, an Info dialog with every tag and "Remove ID3 tags".
 - **A player** with album art (embedded, or the cover image in the track's folder), seeking, volume,
-  and the last track and position remembered.
+  ReplayGain (track or album, from the files' tags), and the last track and position remembered.
 - **Online radios** in a Streams list grouped by separators, each with its own image (`.pls` /
   `.m3u` links with fallback mirrors, HLS streams, the in-stream "Artist - Title" shown).
 - **Stream recording** to a file, with a "Continue recording?" check every 30 minutes.

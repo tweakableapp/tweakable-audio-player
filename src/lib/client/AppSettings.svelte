@@ -34,6 +34,15 @@
   } from './appearancePrefs.svelte';
   import { darkMode, followDarkMode } from './darkMode.svelte';
   import { accelFor, formatAccel, needsModifier } from '$lib/common/shortcutKeys';
+  import {
+    DEFAULT_REPLAYGAIN,
+    REPLAYGAIN_PREAMP_MAX,
+    REPLAYGAIN_PREAMP_MIN,
+    formatDb,
+    sanitizeReplayGainSettings,
+    type ReplayGainMode,
+    type ReplayGainSettings,
+  } from '$lib/common/replayGain';
 
   const context = getAppContext();
 
@@ -53,6 +62,7 @@
 
   const SECTIONS = [
     { id: 'appearance', label: () => context.t('Appearance', 'Apparence') },
+    { id: 'playback', label: () => context.t('Playback', 'Lecture') },
     { id: 'language', label: () => context.t('Language', 'Langue') },
     { id: 'recording', label: () => context.t('Recording', 'Enregistrement') },
     { id: 'shortcuts', label: () => context.t('Shortcuts', 'Raccourcis') },
@@ -74,6 +84,7 @@
   let trayIcon = $state(true);
   let aurora = $state(false);
   let openFilesButton = $state(true);
+  let replayGain: ReplayGainSettings = $state({ ...DEFAULT_REPLAYGAIN });
   /**
    * Where recorded streams go (the app's database; '' = none chosen yet).
    */
@@ -179,6 +190,10 @@
     void fetch('/api/settings/open-files-button')
       .then((r) => r.json())
       .then((r) => (openFilesButton = r?.on !== false))
+      .catch(() => {});
+    void fetch('/api/settings/replaygain')
+      .then((r) => r.json())
+      .then((r) => (replayGain = sanitizeReplayGainSettings(r)))
       .catch(() => {});
     recordingFolderError = '';
     void fetch('/api/settings/recording-folder')
@@ -336,6 +351,56 @@
       /* backend unreachable - the effect is on screen, just not remembered */
     });
   }
+
+  /**
+   * Change the ReplayGain settings: the Player follows live (the
+   * tweakable:replaygain-changed event), the DB keeps them for next launch.
+   * The pre-amp slider tells the Player while dragged and saves once let go.
+   */
+  async function setReplayGain(change: Partial<ReplayGainSettings>, save = true) {
+    replayGain = sanitizeReplayGainSettings({ ...replayGain, ...change });
+    window.dispatchEvent(
+      new CustomEvent('tweakable:replaygain-changed', { detail: { ...replayGain } }),
+    );
+    if (!save) return;
+    await fetch('/api/settings/replaygain', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(replayGain),
+    }).catch(() => {
+      /* backend unreachable - the Player follows, just not remembered */
+    });
+  }
+
+  const REPLAYGAIN_OPTIONS: {
+    id: ReplayGainMode;
+    label: () => string;
+    help: () => string;
+  }[] = [
+    {
+      id: 'off',
+      label: () => context.t('Off', 'Désactivé'),
+      help: () => context.t('Every file plays as it is.', 'Chaque fichier est lu tel quel.'),
+    },
+    {
+      id: 'track',
+      label: () => context.t('Track gain', 'Gain de la piste'),
+      help: () =>
+        context.t(
+          'Every track at the same loudness. Best for shuffled or mixed playlists.',
+          'Chaque piste au même volume sonore. Idéal pour les listes mélangées.',
+        ),
+    },
+    {
+      id: 'album',
+      label: () => context.t('Album gain', "Gain de l'album"),
+      help: () =>
+        context.t(
+          "Every album at the same loudness, its tracks keeping their differences (a quiet intro stays quiet). Best for whole albums. A file with no album gain uses its track's.",
+          "Chaque album au même volume sonore, ses pistes gardant leurs écarts (une intro douce reste douce). Idéal pour les albums entiers. Un fichier sans gain d'album prend celui de sa piste.",
+        ),
+    },
+  ];
 
   async function setRecordingFolder(next: string) {
     recordingFolderError = '';
@@ -795,6 +860,60 @@
                     />
                     <span class="switch-track"></span>
                   </label>
+                </div>
+              </div>
+            {:else if section === 'playback'}
+              <h2>{context.t('ReplayGain', 'ReplayGain')}</h2>
+              <p class="a-help">
+                {context.t(
+                  'Plays your tracks at the same loudness, from the ReplayGain values a scanner (foobar2000, MusicBrainz Picard, rsgain...) wrote into their tags. Files without them, and radio streams, play as they are. The values of a file show in its Info (right-click in the playlist).',
+                  "Lit vos pistes au même volume sonore, d'après les valeurs ReplayGain qu'un outil d'analyse (foobar2000, MusicBrainz Picard, rsgain...) a écrites dans leurs tags. Les fichiers qui n'en ont pas, et les flux radio, sont lus tels quels. Les valeurs d'un fichier sont dans ses Infos (clic droit dans la liste de lecture).",
+                )}
+              </p>
+              <div class="a-field">
+                {#each REPLAYGAIN_OPTIONS as opt (opt.id)}
+                  <label class="a-radio a-radio-help">
+                    <input
+                      type="radio"
+                      name="replaygain"
+                      checked={replayGain.mode === opt.id}
+                      onchange={() => setReplayGain({ mode: opt.id })}
+                    />
+                    <span class="a-toggle-text">
+                      <span>{opt.label()}</span>
+                      <span class="a-help">{opt.help()}</span>
+                    </span>
+                  </label>
+                {/each}
+              </div>
+
+              <h2>{context.t('Pre-amplification', 'Préamplification')}</h2>
+              <p class="a-help">
+                {context.t(
+                  "Added to the tags' gain: raise it if your tracks play too quiet next to other sounds. The player's volume cannot go past 100%, so a gain that would go higher stops there.",
+                  "Ajoutée au gain des tags : montez-la si vos pistes sonnent trop bas à côté d'autres sons. Le volume du lecteur ne peut dépasser 100 % : un gain qui irait plus haut s'arrête là.",
+                )}
+              </p>
+              <div class="a-field">
+                <div class="a-range-row">
+                  <input
+                    class="ui-range"
+                    type="range"
+                    min={REPLAYGAIN_PREAMP_MIN}
+                    max={REPLAYGAIN_PREAMP_MAX}
+                    step="0.5"
+                    value={replayGain.preamp}
+                    disabled={replayGain.mode === 'off'}
+                    style="--fill: {((replayGain.preamp - REPLAYGAIN_PREAMP_MIN) /
+                      (REPLAYGAIN_PREAMP_MAX - REPLAYGAIN_PREAMP_MIN)) *
+                      100}%"
+                    aria-label={context.t('Pre-amplification', 'Préamplification')}
+                    aria-valuetext={formatDb(replayGain.preamp)}
+                    oninput={(e) => setReplayGain({ preamp: Number(e.currentTarget.value) }, false)}
+                    onchange={(e) => setReplayGain({ preamp: Number(e.currentTarget.value) })}
+                    ondblclick={() => setReplayGain({ preamp: DEFAULT_REPLAYGAIN.preamp })}
+                  />
+                  <span class="a-range-value">{formatDb(replayGain.preamp)}</span>
                 </div>
               </div>
             {:else if section === 'recording'}
@@ -1294,6 +1413,28 @@
   .a-help {
     font-size: 11px;
     color: #6b6b73;
+  }
+  /* A radio with a help line under its label (Playback > ReplayGain). */
+  .a-radio-help {
+    align-items: flex-start;
+  }
+  .a-radio-help input {
+    margin-top: 2px;
+  }
+  /* A slider with its value at the right (Playback > Pre-amplification). */
+  .a-range-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: 360px;
+  }
+  .a-range-row .ui-range {
+    flex: 1;
+  }
+  .a-range-value {
+    min-width: 52px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
   }
   /* A text field with a button beside it (Recording > folder + Choose...). */
   .a-folder-row {

@@ -2,9 +2,9 @@
 // Copyright (c) Tweakable - https://tweakable.app/license
 //==============================================================================
 // Unit tests for the app's settings (settingsService: language, aurora,
-// recording folder, resume point, volume, layout), against a THROWAWAY SQLite
-// database (TWEAKABLE_APP_DIR points at a temp folder, where db.ts creates
-// data.db).
+// recording folder, resume point, volume, ReplayGain, layout), against a
+// THROWAWAY SQLite database (TWEAKABLE_APP_DIR points at a temp folder, where
+// db.ts creates data.db).
 //
 // A new app starts in the language the Core passes (TWEAKABLE_DEFAULT_LANG =
 // the assistant's language); once the user picks one in Settings > Language,
@@ -25,6 +25,7 @@ import {
   getLayout,
   getOpenFilesButton,
   getRecordingFolder,
+  getReplayGainSettings,
   getResume,
   getVolume,
   saveAurora,
@@ -32,6 +33,7 @@ import {
   saveLayout,
   saveOpenFilesButton,
   saveRecordingFolder,
+  saveReplayGainSettings,
   saveResume,
   saveVolume,
 } from './settingsService';
@@ -143,6 +145,24 @@ describe('settingsService volume', () => {
     expect(await getVolume(context)).toEqual({ level: 100, muted: false });
     await expect(saveVolume(context, { level: 'loud' })).rejects.toThrow();
     expect(await getVolume(context)).toEqual({ level: 100, muted: false });
+  });
+});
+
+describe('settingsService ReplayGain', () => {
+  const context = ContextServer.createBasic('en');
+
+  it('defaults to track gain, remembers mode + pre-amp, clamps, and turns junk into the defaults', async () => {
+    expect(await getReplayGainSettings(context)).toEqual({ mode: 'track', preamp: 1.5 });
+    await saveReplayGainSettings(context, { mode: 'album', preamp: 3.5 });
+    expect(await getReplayGainSettings(context)).toEqual({ mode: 'album', preamp: 3.5 });
+    expect(await saveReplayGainSettings(context, { mode: 'track', preamp: 40 })).toEqual({
+      mode: 'track',
+      preamp: 12,
+    });
+    await saveReplayGainSettings(context, { mode: 'off', preamp: 1 });
+    expect(await getReplayGainSettings(context)).toEqual({ mode: 'off', preamp: 1 });
+    await saveReplayGainSettings(context, { mode: 'loud', preamp: 'x' });
+    expect(await getReplayGainSettings(context)).toEqual({ mode: 'track', preamp: 1.5 });
   });
 });
 

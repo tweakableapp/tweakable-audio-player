@@ -16,7 +16,8 @@
   // in the dialog itself; the playlist then shows the track as its other tags -
   // or its file name - say, and the info is read again. The question and its
   // buttons come at the end of the dialog, which is scrolled there: with many
-  // tags the dialog is taller than the window.
+  // tags the dialog is taller than the window. The title and the "X" stay at
+  // the top while the rest scrolls (Dialog.svelte); there is no Close button.
   //============================================================================
 
   import { tick } from 'svelte';
@@ -78,15 +79,15 @@
   }
 
   /**
-   * Ask to confirm the removal, and scroll the dialog (Dialog.svelte's card is
-   * what scrolls) to its end: the question takes room above the buttons, which
-   * would push them out of sight.
+   * Ask to confirm the removal, and scroll the dialog's body (what scrolls in
+   * Dialog.svelte) to its end: the question takes room above the buttons,
+   * which would push them out of sight.
    */
   async function askToRemoveId3() {
     confirming = true;
     await tick();
-    const card = actions?.closest('[role="dialog"]');
-    card?.scrollTo({ top: card.scrollHeight });
+    const body = actions?.closest('[data-dialog-body]');
+    body?.scrollTo({ top: body.scrollHeight });
   }
 
   async function removeId3() {
@@ -160,18 +161,18 @@
     </p>
   {/if}
 
-  <div class="ui-actions" bind:this={actions}>
-    {#if confirming}
-      <button class="ui-btn" type="button" onclick={() => (confirming = false)}>
-        {context.t('Cancel', 'Annuler')}
-      </button>
-      <button class="ui-btn danger-solid" type="button" onclick={() => void removeId3()}>
-        {context.t('Remove', 'Retirer')}
-      </button>
-    {:else}
-      {#if info?.removableId3}
+  {#if confirming || info?.removableId3}
+    <div class="ui-actions" bind:this={actions}>
+      {#if confirming}
+        <button class="ui-btn" type="button" onclick={() => (confirming = false)}>
+          {context.t('Cancel', 'Annuler')}
+        </button>
+        <button class="ui-btn danger-solid" type="button" onclick={() => void removeId3()}>
+          {context.t('Remove', 'Retirer')}
+        </button>
+      {:else}
         <button
-          class="ui-btn danger left"
+          class="ui-btn danger"
           type="button"
           disabled={removing}
           onclick={() => void askToRemoveId3()}
@@ -181,11 +182,8 @@
             : context.t('Remove ID3 tags', 'Retirer les tags ID3')}
         </button>
       {/if}
-      <button class="ui-btn primary" type="button" onclick={onclose}>
-        {context.t('Close', 'Fermer')}
-      </button>
-    {/if}
-  </div>
+    </div>
+  {/if}
 </Dialog>
 
 <style>
@@ -237,9 +235,5 @@
     margin: 4px 0 12px;
     font-size: 0.85rem;
     line-height: 1.45;
-  }
-  /* "Remove ID3 tags" stands apart, on the left; Close stays on the right. */
-  .left {
-    margin-right: auto;
   }
 </style>

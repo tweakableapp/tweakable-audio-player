@@ -4,15 +4,21 @@
 // settingsService.ts - business logic for persisted app settings.
 //
 // Each setting (the UI layout, the language, the aurora switch, the recording
-// folder, what was playing, the volume) is stored under its own key through the
-// generic settings store, the structured ones as JSON. Validation lives here
-// (the repository only does SQL); every write goes through runInTransaction.
+// folder, what was playing, the volume, ReplayGain) is stored under its own key
+// through the generic settings store, the structured ones as JSON. Validation
+// lives here (the repository only does SQL); every write goes through
+// runInTransaction.
 //==============================================================================
 
 import path from 'node:path';
 import { runInTransaction } from '../dbUtils';
 import { getSetting, upsertSetting } from './settingsRepository';
 import type { ContextServer } from '../context';
+import {
+  DEFAULT_REPLAYGAIN,
+  sanitizeReplayGainSettings,
+  type ReplayGainSettings,
+} from '../../common/replayGain';
 
 export interface Layout {
   /**
@@ -315,5 +321,40 @@ export async function saveVolume(context: ContextServer, volume: unknown): Promi
     throw new Error(context.t('Invalid volume.', 'Volume invalide.'));
   }
   await runInTransaction(context, (ctx) => upsertSetting(ctx, VOLUME_KEY, JSON.stringify(clean)));
+  return clean;
+}
+
+/**
+ * ReplayGain (Settings > Playback): the mode (off / track / album) and the
+ * pre-amplification. Track gain until the user changes it; seeded on the server
+ * (+page.server.ts) for the Player.
+ */
+const REPLAYGAIN_KEY = 'replayGain';
+
+/**
+ * The saved ReplayGain settings, else DEFAULT_REPLAYGAIN.
+ */
+export async function getReplayGainSettings(context: ContextServer): Promise<ReplayGainSettings> {
+  const raw = await getSetting(context, REPLAYGAIN_KEY);
+  if (!raw) return { ...DEFAULT_REPLAYGAIN };
+  try {
+    return sanitizeReplayGainSettings(JSON.parse(raw));
+  } catch {
+    return { ...DEFAULT_REPLAYGAIN };
+  }
+}
+
+/**
+ * Persist the ReplayGain settings (an unknown mode = the default, track gain;
+ * the pre-amplification clamped) in one transaction. Returns what was saved.
+ */
+export async function saveReplayGainSettings(
+  context: ContextServer,
+  value: unknown,
+): Promise<ReplayGainSettings> {
+  const clean = sanitizeReplayGainSettings(value);
+  await runInTransaction(context, (ctx) =>
+    upsertSetting(ctx, REPLAYGAIN_KEY, JSON.stringify(clean)),
+  );
   return clean;
 }

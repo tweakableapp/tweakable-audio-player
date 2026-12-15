@@ -125,30 +125,45 @@ test('Settings > Appearance hides the open files button', async ({ page }) => {
 });
 
 /**
- * A short MP3 file at `path` whose ID3v2.3 tag holds many text frames, so its
- * Info dialog is a long one.
+ * An ID3v2.3 frame: its id, its size, two flag bytes, then its content.
  */
-function writeTaggedMp3(path: string) {
-  const ids = ['TIT2', 'TPE1', 'TALB', 'TPE2', 'TCOM', 'TCON', 'TPUB', 'TCOP', 'TENC', 'TEXT'];
-  const frames = ids.map((id) => {
-    // A text frame: its id, its size, two flag bytes, then the Latin-1 text.
-    const text = Buffer.from(`\0A long ${id} value. `.repeat(6), 'latin1').subarray(0, 120);
-    const head = Buffer.alloc(10);
-    head.write(id, 0, 'latin1');
-    head.writeUInt32BE(text.length, 4);
-    return Buffer.concat([head, text]);
-  });
+function id3Frame(id: string, content: Buffer): Buffer {
+  const head = Buffer.alloc(10);
+  head.write(id, 0, 'latin1');
+  head.writeUInt32BE(content.length, 4);
+  return Buffer.concat([head, content]);
+}
+
+/**
+ * A short MP3 file at `path`: an ID3v2.3 tag holding these frames, then a few
+ * silent MPEG-1 Layer III frames (128 kbit/s, 44.1 kHz: 417 bytes).
+ */
+function writeMp3(path: string, frames: Buffer[]) {
   const body = Buffer.concat(frames);
   const size = [21, 14, 7, 0].map((shift) => (body.length >> shift) & 0x7f);
   const tag = Buffer.from([0x49, 0x44, 0x33, 3, 0, 0, ...size]);
-
-  // A few silent MPEG-1 Layer III frames (128 kbit/s, 44.1 kHz: 417 bytes).
   const frame = Buffer.alloc(417);
   frame.set([0xff, 0xfb, 0x90, 0x00]);
   writeFileSync(path, Buffer.concat([tag, body, ...Array.from({ length: 8 }, () => frame)]));
 }
 
-test('Info > Remove ID3 tags scrolls the dialog to its confirmation buttons', async ({ page }) => {
+/**
+ * A short MP3 file at `path` whose tag holds many text frames (Latin-1 text),
+ * so its Info dialog is a long one.
+ */
+function writeTaggedMp3(path: string) {
+  const ids = ['TIT2', 'TPE1', 'TALB', 'TPE2', 'TCOM', 'TCON', 'TPUB', 'TCOP', 'TENC', 'TEXT'];
+  writeMp3(
+    path,
+    ids.map((id) =>
+      id3Frame(id, Buffer.from(`\0A long ${id} value. `.repeat(6), 'latin1').subarray(0, 120)),
+    ),
+  );
+}
+
+test('Info > keeps its title on top; Remove ID3 tags scrolls to its confirmation', async ({
+  page,
+}) => {
   // A window too short for the dialog: it scrolls.
   await page.setViewportSize({ width: 900, height: 420 });
   const dir = mkdtempSync(join(tmpdir(), 'audio-e2e-'));
@@ -163,6 +178,17 @@ test('Info > Remove ID3 tags scrolls the dialog to its confirmation buttons', as
   await playlist.locator('.ui-row').first().click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Info' }).click();
   const dialog = page.getByRole('dialog');
+
+  // Scrolled to its end, the dialog keeps its title and its "X" in sight; it
+  // has no Close button at the bottom.
+  const body = dialog.locator('[data-dialog-body]');
+  await expect(dialog.getByRole('button', { name: 'Remove ID3 tags' })).toBeVisible();
+  await body.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+  await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  await expect(dialog.getByRole('heading', { level: 2 })).toBeInViewport({ ratio: 1 });
+  await expect(dialog.getByRole('button', { name: 'Close' })).toBeInViewport({ ratio: 1 });
+  await expect(dialog.getByRole('button', { name: 'Close' })).toHaveCount(1);
+
   await dialog.getByRole('button', { name: 'Remove ID3 tags' }).click();
 
   // The question takes room above the buttons: they stay in sight, whole.
@@ -171,6 +197,80 @@ test('Info > Remove ID3 tags scrolls the dialog to its confirmation buttons', as
   await expect(dialog.getByRole('button', { name: 'Remove', exact: true })).toBeInViewport({
     ratio: 1,
   });
+
+  await page.request.delete('/api/playlist?lang=en');
+});
+
+/**
+ * A short MP3 file at `path` whose tag holds a ReplayGain track gain: a user
+ * text frame (TXXX: the encoding, 0 = Latin-1, the description, a zero byte,
+ * the value) "REPLAYGAIN_TRACK_GAIN" = `gain`.
+ */
+function writeReplayGainMp3(path: string, gain: string) {
+  writeMp3(path, [id3Frame('TXXX', Buffer.from(`\0REPLAYGAIN_TRACK_GAIN\0${gain}`, 'latin1'))]);
+}
+
+test("ReplayGain lowers the player's volume by the track's gain, live from Settings", async ({
+  page,
+}) => {
+  const dir = mkdtempSync(join(tmpdir(), 'audio-e2e-'));
+  writeReplayGainMp3(join(dir, 'loud.mp3'), '-6.00 dB');
+  await page.request.put('/api/settings/volume', { data: { level: 70, muted: false } });
+  // On by default (track gain): nothing to set.
+  const added = await page.request.post('/api/playlist?lang=en', {
+    data: { paths: [join(dir, 'loud.mp3')], replace: true },
+  });
+  expect(added.ok()).toBeTruthy();
+
+  await page.goto('/');
+  await page.getByRole('region', { name: 'Playlist' }).locator('.ui-row').first().dblclick();
+  const volume = () => page.locator('audio').evaluate((a: HTMLAudioElement) => a.volume);
+  // 70% x (-6 dB + the default pre-amp, 1.5 dB) = 70% x -4.5 dB (x 0.596).
+  await expect.poll(volume).toBeCloseTo(0.417, 2);
+
+  // Settings > Playback: off gives the plain volume back, at once.
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('button', { name: 'Playback', exact: true }).click();
+  await page.getByRole('radio', { name: /^Off/ }).check();
+  await expect.poll(volume).toBeCloseTo(0.7, 2);
+  // Album gain: this file has none, so its track gain is used.
+  await page.getByRole('radio', { name: /^Album gain/ }).check();
+  await expect.poll(volume).toBeCloseTo(0.417, 2);
+  expect(await (await page.request.get('/api/settings/replaygain')).json()).toEqual({
+    mode: 'album',
+    preamp: 1.5,
+  });
+
+  await page.request.put('/api/settings/replaygain', { data: { mode: 'track', preamp: 1.5 } });
+  await page.request.delete('/api/playlist?lang=en');
+});
+
+test('a track starts loading while its ReplayGain is read, then plays at its gain', async ({
+  page,
+}) => {
+  const dir = mkdtempSync(join(tmpdir(), 'audio-e2e-'));
+  writeReplayGainMp3(join(dir, 'loud.mp3'), '-6.00 dB');
+  await page.request.put('/api/settings/volume', { data: { level: 70, muted: false } });
+  const added = await page.request.post('/api/playlist?lang=en', {
+    data: { paths: [join(dir, 'loud.mp3')], replace: true },
+  });
+  expect(added.ok()).toBeTruthy();
+  // A slow tag read (a sleeping drive): the gain comes 1.5 s late.
+  await page.route('**/replaygain', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+
+  await page.goto('/');
+  await page.getByRole('region', { name: 'Playlist' }).locator('.ui-row').first().dblclick();
+  // The element already has the new file (the old one stopped)...
+  await expect
+    .poll(() => page.locator('audio').evaluate((a: HTMLAudioElement) => a.src), { timeout: 1000 })
+    .toContain('/audio');
+  // ...and plays it once the gain is known: 70% x -4.5 dB (pre-amp 1.5 dB).
+  await expect
+    .poll(() => page.locator('audio').evaluate((a: HTMLAudioElement) => a.volume))
+    .toBeCloseTo(0.417, 2);
 
   await page.request.delete('/api/playlist?lang=en');
 });

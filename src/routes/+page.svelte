@@ -326,7 +326,7 @@
         aria-orientation="horizontal"
         aria-label={context.t('Resize the player', 'Redimensionner le lecteur')}
       ></div>
-      <Player {playback} initialVolume={data?.volume} />
+      <Player {playback} initialVolume={data?.volume} initialReplayGain={data?.replayGain} />
     </div>
   </section>
 </main>

@@ -60,6 +60,14 @@
   // (/api/settings/volume, saved shortly after they change; seeded from the
   // page's server load as `initialVolume`).
   //
+  // ReplayGain (Settings > Playback, replayGain.ts): a track's gain, read from
+  // its tags by the backend (/api/playlist/<id>/replaygain) as it starts,
+  // multiplies the volume, so every track plays at the same loudness; the
+  // slider keeps showing the user's own level. While on, a track starts once
+  // its gain is known (no loud first instant). Turned on mid-track, it applies
+  // at once. Settings changes come live (the tweakable:replaygain-changed
+  // window event); seeded from the page's server load as `initialReplayGain`.
+  //
   // An online stream can be recorded to a file: the red button after Next,
   // hidden while the stream is stopped (the file goes to the folder chosen in
   // Settings > Recording; without one, the button opens that setting). While it
@@ -76,6 +84,13 @@
   import { formatTime } from '$lib/common/audio';
   import { isHlsUrl } from '$lib/common/hls';
   import { isShaggs } from '$lib/common/ufo';
+  import {
+    DEFAULT_REPLAYGAIN,
+    replayGainFactor,
+    sanitizeReplayGainSettings,
+    type ReplayGain,
+    type ReplayGainSettings,
+  } from '$lib/common/replayGain';
   import type HlsType from 'hls.js';
   import type { Playback, PlaySource } from './playback.svelte';
   import { FileDropZone, pathsOf } from './fileDrop.svelte';
@@ -91,7 +106,12 @@
   const {
     playback,
     initialVolume,
-  }: { playback: Playback; initialVolume?: { level: number; muted: boolean } } = $props();
+    initialReplayGain,
+  }: {
+    playback: Playback;
+    initialVolume?: { level: number; muted: boolean };
+    initialReplayGain?: ReplayGainSettings;
+  } = $props();
   const context = getAppContext();
 
   interface Track {
@@ -164,9 +184,44 @@
   let volume = $state(initialVolume?.level ?? 70);
   // svelte-ignore state_referenced_locally
   let muted = $state(initialVolume?.muted ?? false);
+
+  // --- ReplayGain (replayGain.ts) ---
+  // svelte-ignore state_referenced_locally
+  let rgSettings: ReplayGainSettings = $state(initialReplayGain ?? { ...DEFAULT_REPLAYGAIN });
+  /**
+   * The gains of the track being played; null for an online stream, or while
+   * not known yet.
+   */
+  let rgGain: ReplayGain | null = $state(null);
+  const rgFactor = $derived(replayGainFactor(rgGain, rgSettings));
+
+  onMount(() => {
+    const onChange = (e: Event) =>
+      (rgSettings = sanitizeReplayGainSettings((e as CustomEvent).detail));
+    window.addEventListener('tweakable:replaygain-changed', onChange);
+    return () => window.removeEventListener('tweakable:replaygain-changed', onChange);
+  });
+
+  /**
+   * The ReplayGain of playlist track `itemId` (null if it can't be had: it
+   * then plays as it is). Gives up after 2 s (a file on a slow drive).
+   */
+  async function fetchReplayGain(itemId: number): Promise<ReplayGain | null> {
+    try {
+      const res = await fetch(`/api/playlist/${itemId}/replaygain`, {
+        signal: AbortSignal.timeout(2000),
+      });
+      return res.ok ? ((await res.json()) as ReplayGain) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  // The element's volume: the user's level times the ReplayGain factor, up to
+  // 100% (the most an <audio> element gives).
   $effect(() => {
     if (!audio) return;
-    audio.volume = volume / 100;
+    audio.volume = Math.min(1, (volume / 100) * rgFactor);
     audio.muted = muted;
   });
 
@@ -286,6 +341,8 @@
       hls: isHls,
       src,
     };
+    if (live) rgGain = null;
+    const gain = live ? null : fetchReplayGain(item.id);
     if (live && !autoplay) {
       // Restored at launch: not connected until Play (togglePlay connects a
       // stopped stream).
@@ -307,6 +364,9 @@
           { once: true },
         );
       }
+      // The new file replaced the old one (which stopped) and loads while its
+      // ReplayGain is read.
+      if (gain && !(await useReplayGain(gain, id))) return; // another item started
       if (autoplay) startPlaying();
     }
     savedAt = startAt;
@@ -314,6 +374,25 @@
     // A track's cover, or an online stream's own image (set in the Streams
     // list).
     setArt(id, await fetchImage(`/api/playlist/${item.id}/cover`));
+  }
+
+  /**
+   * A track's ReplayGain: waited for when on, so the track starts at the right
+   * level; else taken aside, ready if it is turned on mid-track. False when
+   * another item was started meanwhile.
+   */
+  async function useReplayGain(gain: Promise<ReplayGain | null>, id: number): Promise<boolean> {
+    if (rgSettings.mode === 'off') {
+      rgGain = null;
+      void gain.then((got) => {
+        if (id === loadId) rgGain = got;
+      });
+      return true;
+    }
+    const got = await gain;
+    if (id !== loadId || !audio) return false;
+    rgGain = got;
+    return true;
   }
 
   function startPlaying() {

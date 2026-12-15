@@ -14,6 +14,10 @@
   // the titlebar's drag region and window controls stay usable. A click outside
   // the card does NOT close it, so a stray click can't throw away what was
   // typed. `closeButton` adds an "X" at the top right.
+  //
+  // The title row (and its "X") stays at the top: only the body under it
+  // scrolls when the content is taller than the window. That body carries
+  // `data-dialog-body`, for a caller that scrolls it.
   //============================================================================
 
   import type { Snippet } from 'svelte';
@@ -69,7 +73,9 @@
         </button>
       {/if}
     </div>
-    {@render children()}
+    <div class="body" data-dialog-body>
+      {@render children()}
+    </div>
   </div>
 </div>
 
@@ -88,11 +94,15 @@
     background: rgba(0, 0, 0, 0.5);
     animation: fade-in 0.12s ease-out;
   }
+  /*
+   * A column: the title row, then the body, the only part that scrolls.
+   */
   .dialog {
     box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
     max-height: 100%;
-    overflow: auto;
-    padding: 18px 20px 20px;
+    overflow: hidden;
     background: var(--surface);
     color: var(--text);
     border: 1px solid var(--border-strong);
@@ -102,10 +112,16 @@
     animation: pop-in 0.14s ease-out;
   }
   .head {
+    flex: none;
     display: flex;
     align-items: flex-start;
     gap: 10px;
-    margin: 0 0 14px;
+    padding: 18px 20px 14px;
+  }
+  .body {
+    min-height: 0;
+    overflow: auto;
+    padding: 0 20px 20px;
   }
   /* A long title wraps instead of pushing the "X" out of the card. */
   h2 {
