@@ -42,8 +42,10 @@
       type="button"
       bind:this={confirmBtn}
       onclick={() => {
-        onclose();
+        // Confirm BEFORE closing: closing usually clears what the dialog is
+        // about (e.g. the stream to delete), which onconfirm still needs.
         onconfirm();
+        onclose();
       }}
     >
       {confirmLabel}

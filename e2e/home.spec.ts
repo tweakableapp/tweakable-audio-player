@@ -274,3 +274,29 @@ test('a track starts loading while its ReplayGain is read, then plays at its gai
 
   await page.request.delete('/api/playlist?lang=en');
 });
+
+test('Delete on a stream removes it once confirmed', async ({ page }) => {
+  // The confirmation used to close before it confirmed: closing cleared the
+  // stream to delete, so the delete ran with nothing and the stream stayed.
+  const added = await page.request.post('/api/streams?lang=en', {
+    data: { kind: 'stream', name: 'E2E radio to delete', url: 'http://example.com/radio' },
+  });
+  expect(added.ok()).toBeTruthy();
+
+  await page.goto('/');
+  const streams = page.getByRole('region', { name: 'Streams' });
+  const row = streams.getByRole('button', { name: 'E2E radio to delete' });
+  await row.click();
+  await row.press('Delete');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('Delete "E2E radio to delete" from the streams?')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+
+  await expect(dialog).toBeHidden();
+  await expect(row).toHaveCount(0);
+  // Gone from the database too: the reloaded page (rendered by the backend)
+  // does not list it.
+  await page.reload();
+  await expect(streams).toBeVisible();
+  await expect(row).toHaveCount(0);
+});
