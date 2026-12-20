@@ -18,7 +18,7 @@ test.describe.configure({ mode: 'default' });
 test('shows the audio player layout', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Streams' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Playlist' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Playlist', exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Player' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
   await expect(page.getByRole('slider', { name: 'Volume' })).toBeVisible();
@@ -47,10 +47,11 @@ test('the player height is saved in the database', async ({ page }) => {
 });
 
 /**
- * A short silent WAV file (0.1 s, 8 kHz mono, 8 bit) at `path`.
+ * A silent WAV file (8 kHz mono, 8 bit) at `path`, `seconds` long (0.1 s by
+ * default).
  */
-function writeSilentWav(path: string) {
-  const samples = 800;
+function writeSilentWav(path: string, seconds = 0.1) {
+  const samples = Math.round(8000 * seconds);
   const b = Buffer.alloc(44 + samples, 0x80);
   b.write('RIFF', 0);
   b.writeUInt32LE(36 + samples, 4);
@@ -118,7 +119,7 @@ test('Settings > Appearance hides the open files button', async ({ page }) => {
 
   // Remembered in the database.
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Playlist' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Playlist', exact: true })).toBeVisible();
   await expect(button).toHaveCount(0);
 
   await page.request.put('/api/settings/open-files-button', { data: { on: true } });
@@ -299,4 +300,139 @@ test('Delete on a stream removes it once confirmed', async ({ page }) => {
   await page.reload();
   await expect(streams).toBeVisible();
   await expect(row).toHaveCount(0);
+});
+
+test('Recent playlists: continue a replaced playlist, or one dropped again', async ({ page }) => {
+  const dir = mkdtempSync(join(tmpdir(), 'audio-e2e-'));
+  for (const f of ['first.wav', 'second.wav', 'third.wav']) writeSilentWav(join(dir, f));
+  await page.addInitScript((folder) => {
+    (window as any).tweakable = { pathForFile: (f: File) => `${folder}/${f.name}` };
+  }, dir);
+  const two = [join(dir, 'first.wav'), join(dir, 'second.wav')];
+  // Played up to its 2nd track, then replaced: kept as a recent playlist.
+  const playTwo = async () => {
+    const res = await page.request.post('/api/playlist?lang=en', {
+      data: { paths: two, replace: true },
+    });
+    const { items } = await res.json();
+    await page.request.put('/api/settings/resume', { data: { itemId: items[1].id, position: 0 } });
+  };
+  await playTwo();
+  await page.request.post('/api/playlist?lang=en', {
+    data: { paths: [join(dir, 'third.wav')], replace: true },
+  });
+
+  await page.goto('/');
+  const rows = page.getByRole('region', { name: 'Playlist' }).locator('.ui-row');
+  await expect(rows).toHaveCount(1);
+  // The clock button opens the menu, and closes it again.
+  const recentButton = page.getByRole('button', { name: 'Recent playlists' });
+  const menu = page.getByRole('dialog', { name: 'Recent playlists' });
+  await recentButton.click();
+  await expect(menu).toBeVisible();
+  await recentButton.click();
+  await expect(menu).toHaveCount(0);
+  await recentButton.click();
+  // Named after the folder its tracks come from; where it was left.
+  const entry = menu.getByRole('button', { name: /Track 2 of 2/ });
+  await expect(entry).toContainText(dir.slice(dir.lastIndexOf('/') + 1));
+  await entry.click();
+  await expect(menu).toHaveCount(0);
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText('first');
+
+  // The same two files dropped again (here: picked to play): the bar offers to
+  // continue where they were left.
+  await playTwo();
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open files' }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('menuitem', { name: 'Play them' }).click();
+  await (await chooser).setFiles(two);
+  await expect(page.getByText('You were at track 2 of 2.')).toBeVisible();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(page.getByText('You were at track 2 of 2.')).toHaveCount(0);
+  await expect(rows).toHaveCount(2);
+
+  // Clean up: an empty playlist, no recent playlists.
+  await page.request.delete('/api/playlist?lang=en');
+  for (const r of await (await page.request.get('/api/recent?lang=en')).json()) {
+    await page.request.delete(`/api/recent/${r.id}`);
+  }
+});
+
+test('the column strip opens over the Playlist bar, not near its buttons', async ({ page }) => {
+  // The strip shows only once the playlist holds something.
+  const dir = mkdtempSync(join(tmpdir(), 'audio-e2e-'));
+  writeSilentWav(join(dir, 'one.wav'));
+  const added = await page.request.post('/api/playlist?lang=en', {
+    data: { paths: [join(dir, 'one.wav')], replace: true },
+  });
+  expect(added.ok()).toBeTruthy();
+  await page.goto('/');
+  const strip = page.locator('.cols-bar');
+  const recent = page.getByRole('button', { name: 'Recent playlists' });
+  await page.getByRole('heading', { name: 'Playlist', exact: true }).hover();
+  await expect(strip).toHaveClass(/\bshown\b/);
+  await recent.hover();
+  await expect(strip).not.toHaveClass(/\bshown\b/);
+  // A bit left of the button too: a pointer on its way to it.
+  const box = (await recent.boundingBox())!;
+  await page.mouse.move(box.x - 20, box.y + box.height / 2);
+  await expect(strip).not.toHaveClass(/\bshown\b/);
+  await page.getByRole('button', { name: 'Open files' }).hover();
+  await expect(strip).not.toHaveClass(/\bshown\b/);
+  // Not while the Recent playlists menu is open, even over the bar or the
+  // strip itself.
+  await recent.click();
+  await page.getByRole('heading', { name: 'Playlist', exact: true }).hover();
+  await expect(strip).not.toHaveClass(/\bshown\b/);
+  await expect(strip).toHaveClass(/\boff\b/);
+  // Closed (the clock button again): the bar opens it again.
+  await recent.click();
+  await expect(page.getByRole('dialog', { name: 'Recent playlists' })).toHaveCount(0);
+  await page.getByRole('heading', { name: 'Playlist', exact: true }).hover();
+  await expect(strip).toHaveClass(/\bshown\b/);
+
+  await page.request.delete('/api/playlist?lang=en');
+});
+
+test('a double-click on a Recent playlists row does not play the row under it', async ({
+  page,
+}) => {
+  // Long enough tracks that none ends during the test; left at the 20th.
+  const dir = mkdtempSync(join(tmpdir(), 'audio-e2e-'));
+  const paths = Array.from({ length: 30 }, (_, n) => join(dir, `track${n + 1}.wav`));
+  for (const p of paths) writeSilentWav(p, 30);
+  const res = await page.request.post('/api/playlist?lang=en', {
+    data: { paths, replace: true },
+  });
+  const { items } = await res.json();
+  await page.request.put('/api/settings/resume', { data: { itemId: items[19].id, position: 5 } });
+  await page.request.post('/api/playlist?lang=en', {
+    data: { paths: [paths[0]], replace: true },
+  });
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Recent playlists' }).click();
+  const row = page
+    .getByRole('dialog', { name: 'Recent playlists' })
+    .getByRole('button', { name: /Track 20 of 30/ });
+  const box = (await row.boundingBox())!;
+  const x = box.x + 40;
+  const y = box.y + box.height / 2;
+  // A person's double-click: the menu is gone before the second click, which
+  // lands on the Playlist under it.
+  await page.mouse.click(x, y);
+  await expect(page.getByRole('region', { name: 'Playlist' }).locator('.ui-row')).toHaveCount(30);
+  await page.mouse.down({ clickCount: 2 });
+  await page.mouse.up({ clickCount: 2 });
+  await expect(page.getByRole('region', { name: 'Player' })).toContainText('track20');
+  await page.waitForTimeout(300);
+  await expect(page.getByRole('region', { name: 'Player' })).toContainText('track20');
+
+  await page.request.delete('/api/playlist?lang=en');
+  for (const r of await (await page.request.get('/api/recent?lang=en')).json()) {
+    await page.request.delete(`/api/recent/${r.id}`);
+  }
 });

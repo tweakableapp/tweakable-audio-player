@@ -1,7 +1,5 @@
-// SPDX-License-Identifier: LicenseRef-Tweakable
-// Copyright (c) Tweakable - https://tweakable.app/license
 //==============================================================================
-// Unit tests for the global media shortcuts' keys (shortcutKeys.ts).
+// Unit tests for the global shortcuts' keys (shortcutKeys.ts).
 //==============================================================================
 
 import { describe, expect, it } from 'vitest';

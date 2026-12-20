@@ -239,13 +239,23 @@ export interface Resume {
    * Where it was, in seconds (0 for an online stream).
    */
   position: number;
+  /**
+   * Set (true) when it was the playlist's last item and played to its end: the
+   * whole playlist was heard (a recent playlist then plays again from its
+   * start).
+   */
+  finished?: true;
 }
 
 function sanitizeResume(value: any): Resume | null {
   if (!value || typeof value !== 'object') return null;
-  const { itemId, position } = value;
+  const { itemId, position, finished } = value;
   if (!Number.isInteger(itemId)) return null;
-  return { itemId, position: Number.isFinite(position) && position > 0 ? position : 0 };
+  return {
+    itemId,
+    position: Number.isFinite(position) && position > 0 ? position : 0,
+    ...(finished === true ? { finished: true as const } : {}),
+  };
 }
 
 /**
@@ -262,8 +272,8 @@ export async function getResume(context: ContextServer): Promise<Resume | null> 
 }
 
 /**
- * Persist what is playing ({ itemId, position }); anything else (e.g. null)
- * forgets it.
+ * Persist what is playing ({ itemId, position, finished? }); anything else
+ * (e.g. null) forgets it.
  */
 export async function saveResume(context: ContextServer, resume: unknown): Promise<Resume | null> {
   const clean = sanitizeResume(resume);

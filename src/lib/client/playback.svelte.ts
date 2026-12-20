@@ -12,6 +12,10 @@
 // app, and a double-clicked stream of the Streams list, REPLACE the playlist
 // and play at once.
 // Next / Previous move through the playlist from the item being played.
+// A playlist replaced or cleared after something in it was played is kept by
+// the backend as a recent one (/api/recent): the Playlist bar's "Recent" menu
+// continues it where it was left (restoreRecent). Dropping a list again that
+// was left part way offers to continue it (`resumeOffer`).
 //
 // Every change to the playlist goes to the backend (/api/playlist), which
 // stores it in the app's database, and the list the backend sends back replaces
@@ -19,6 +23,7 @@
 //==============================================================================
 
 import type { PlaylistItem } from '$lib/common/playlist';
+import type { RecentPlaylist } from '$lib/common/recent';
 
 /**
  * What the Player should play. `seq` changes on every request, so asking again
@@ -42,6 +47,10 @@ export interface PlaySource {
 export interface Resume {
   itemId: number;
   position: number;
+  /**
+   * The playlist's last item played to its end.
+   */
+  finished?: true;
 }
 
 export class Playback {
@@ -57,6 +66,23 @@ export class Playback {
    * image was set or removed): the Player then fetches it again.
    */
   artVersion = $state(0);
+  /**
+   * Where the Player is in what it plays, in seconds (0 for an online stream),
+   * kept up to date by the Player. Not reactive: read when the playlist is
+   * replaced, so the recent copy of the old one has the exact place.
+   */
+  position = 0;
+  /**
+   * The list just dropped in place of the playlist is a recent playlist left
+   * part way through: the page offers to continue it (null when not, or once
+   * answered).
+   */
+  resumeOffer: RecentPlaylist | null = $state(null);
+  /**
+   * How many tracks of the recent playlist just continued were left out (their
+   * file is gone): the page tells it (0 = nothing to tell).
+   */
+  skippedTracks = $state(0);
   #seq = 0;
   /**
    * When the item being played is removed from the playlist, it keeps playing;
@@ -104,24 +130,40 @@ export class Playback {
     return a != null && Math.ceil(a - 1) >= 0;
   }
 
-  play(item: PlaylistItem) {
+  /**
+   * Play `item`, from `startAt` seconds (a track only).
+   */
+  play(item: PlaylistItem, startAt = 0) {
     this.#removedAt = null;
-    this.source = { item, seq: ++this.#seq, autoplay: true, startAt: 0 };
+    this.source = { item, seq: ++this.#seq, autoplay: true, startAt };
   }
 
   /**
-   * Remember what is playing and where (seconds), for the next launch.
+   * Remember what is playing and where (seconds), for the next launch -
+   * `finished` when the playlist's last item just played to its end.
    */
-  saveResume(position: number) {
+  saveResume(position: number, finished = false) {
     const itemId = this.currentId;
     if (itemId == null) return;
+    this.position = position;
     void fetch(this.#url('/api/settings/resume'), {
       method: 'PUT',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ itemId, position }),
+      body: JSON.stringify({ itemId, position, ...(finished ? { finished: true } : {}) }),
     }).catch(() => {
       /* backend unreachable - the next save retries */
     });
+  }
+
+  /**
+   * The resume point to send with a request that replaces or clears the
+   * playlist, while something plays (the one saved is up to 5 s old); null
+   * otherwise (pausing or stopping saved it already).
+   */
+  #resumeNow(): Resume | null {
+    const itemId = this.currentId;
+    if (itemId == null || !this.playing) return null;
+    return { itemId, position: this.position };
   }
 
   /**
@@ -151,7 +193,7 @@ export class Playback {
    * dropped; null = at the end). Returns how many tracks were added.
    */
   async add(paths: string[], at: number | null = null): Promise<number> {
-    return this.#post(paths, false, at);
+    return (await this.#post(paths, false, at)).added;
   }
 
   /**
@@ -161,8 +203,11 @@ export class Playback {
    * playing) as it was.
    */
   async replace(paths: string[]): Promise<number> {
-    const added = await this.#post(paths, true);
-    if (added && this.items.length) this.play(this.items[0]);
+    const { added, resumable } = await this.#post(paths, true);
+    if (added && this.items.length) {
+      this.resumeOffer = resumable ?? null;
+      this.play(this.items[0]);
+    }
     return added;
   }
 
@@ -187,16 +232,72 @@ export class Playback {
     what: string[] | { stream: number },
     replace: boolean,
     at: number | null = null,
-  ): Promise<number> {
+  ): Promise<{ added: number; resumable?: RecentPlaylist | null }> {
     const res = await fetch(this.#url('/api/playlist'), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ ...(Array.isArray(what) ? { paths: what } : what), replace, at }),
+      body: JSON.stringify({
+        ...(Array.isArray(what) ? { paths: what } : what),
+        replace,
+        at,
+        ...(replace ? { resume: this.#resumeNow() } : {}),
+      }),
     });
     if (!res.ok) throw new Error(await res.text());
-    const { items, added } = (await res.json()) as { items: PlaylistItem[]; added: number };
+    const { items, added, resumable } = (await res.json()) as {
+      items: PlaylistItem[];
+      added: number;
+      resumable?: RecentPlaylist | null;
+    };
     this.items = items;
-    return added;
+    if (added) {
+      this.resumeOffer = null;
+      this.skippedTracks = 0;
+    }
+    return { added, resumable };
+  }
+
+  /**
+   * The recent playlists (the Playlist bar's "Recent" menu), the latest first.
+   */
+  async listRecent(): Promise<RecentPlaylist[]> {
+    const res = await fetch(this.#url('/api/recent'));
+    if (!res.ok) throw new Error(await res.text());
+    return (await res.json()) as RecentPlaylist[];
+  }
+
+  /**
+   * Continue the recent playlist `id`: it replaces the playlist and plays from
+   * where it was left (from its start when it had been heard to its end).
+   */
+  async restoreRecent(id: number) {
+    const res = await fetch(this.#url(`/api/recent/${id}/restore`), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ resume: this.#resumeNow() }),
+    });
+    // The backend's own message (in the page's language): its files are gone...
+    if (!res.ok) throw new Error((await res.json().catch(() => null))?.message ?? '');
+    const { items, index, position, skipped } = (await res.json()) as {
+      items: PlaylistItem[];
+      index: number;
+      position: number;
+      skipped: number;
+    };
+    this.items = items;
+    this.resumeOffer = null;
+    this.skippedTracks = skipped;
+    const item = items[index] ?? items[0];
+    if (item) this.play(item, item.kind === 'track' ? position : 0);
+  }
+
+  /**
+   * Forget the recent playlist `id`.
+   */
+  async forgetRecent(id: number) {
+    const res = await fetch(this.#url(`/api/recent/${id}`), { method: 'DELETE' });
+    if (!res.ok) throw new Error(await res.text());
+    if (this.resumeOffer?.id === id) this.resumeOffer = null;
   }
 
   /**
@@ -241,10 +342,16 @@ export class Playback {
   }
 
   async clear() {
-    const res = await fetch(this.#url('/api/playlist'), { method: 'DELETE' });
+    const res = await fetch(this.#url('/api/playlist'), {
+      method: 'DELETE',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ resume: this.#resumeNow() }),
+    });
     if (!res.ok) throw new Error(await res.text());
     if (this.currentId != null) this.#removedAt = 0;
     this.items = [];
+    this.resumeOffer = null;
+    this.skippedTracks = 0;
   }
 
   /**

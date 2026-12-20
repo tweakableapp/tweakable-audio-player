@@ -28,6 +28,7 @@ import { findFolderCover } from '../covers/coverService';
 import { getStream, getStreamImage } from '../streams/streamsRepository';
 import { runInTransaction } from '../dbUtils';
 import { removeId3 } from './id3';
+import { resumableFor, snapshotPlaylist, type RecentPlaylist } from '../recent/recentService';
 import { id3v1TitleFull, repairTitle, repairUtf8 } from './tagText';
 import type { ContextServer } from '../context';
 import {
@@ -156,13 +157,17 @@ async function insertItemsAt(
  * Returns the whole playlist and how many tracks were added.
  * When nothing playable was dropped (0 added), the playlist is left as it was,
  * even with `replace`.
+ * A replaced playlist that was played is kept as a recent one (`resume`: the
+ * page's own resume point, see snapshotPlaylist); and when the new one is a
+ * recent playlist left part way (`resumable`), the page offers to continue it.
  */
 export async function addPaths(
   context: ContextServer,
   paths: unknown,
   replace = false,
   at: unknown = null,
-): Promise<{ items: PlaylistItem[]; added: number }> {
+  resume: unknown = null,
+): Promise<{ items: PlaylistItem[]; added: number; resumable?: RecentPlaylist | null }> {
   if (!Array.isArray(paths) || !paths.every((p) => typeof p === 'string' && path.isAbsolute(p))) {
     throw new Error(context.t('Invalid file list.', 'Liste de fichiers invalide.'));
   }
@@ -174,29 +179,39 @@ export async function addPaths(
   for (const file of files) tracks.push(await readTrack(file));
   if (!tracks.length) return { items: await listItems(context), added: 0 };
   await runInTransaction(context, async (ctx) => {
-    if (replace) await deleteAllItems(ctx);
+    if (replace) {
+      await snapshotPlaylist(ctx, resume);
+      await deleteAllItems(ctx);
+    }
     await insertItemsAt(ctx, tracks, replace ? null : at);
   });
-  return { items: await listItems(context), added: tracks.length };
+  const items = await listItems(context);
+  if (!replace) return { items, added: tracks.length };
+  return { items, added: tracks.length, resumable: await resumableFor(context, items) };
 }
 
 /**
  * Put an online stream of the Streams list in the playlist: at index `at` (null
  * = at the end), or - with `replace` - in place of the whole playlist (what a
- * double-click on a stream does). Its name is its title.
+ * double-click on a stream does; a replaced playlist that was played is kept as
+ * a recent one, as in addPaths). Its name is its title.
  */
 export async function addStreamToPlaylist(
   context: ContextServer,
   streamId: unknown,
   replace = false,
   at: unknown = null,
+  resume: unknown = null,
 ): Promise<{ items: PlaylistItem[]; added: number }> {
   await runInTransaction(context, async (ctx) => {
     const stream = typeof streamId === 'number' ? await getStream(ctx, streamId) : null;
     if (!stream || stream.kind !== 'stream') {
       throw new Error(context.t('Unknown stream.', 'Flux inconnu.'));
     }
-    if (replace) await deleteAllItems(ctx);
+    if (replace) {
+      await snapshotPlaylist(ctx, resume);
+      await deleteAllItems(ctx);
+    }
     const item: NewPlaylistItem = {
       kind: 'stream',
       source: stream.url,
@@ -257,10 +272,14 @@ export async function removeItems(context: ContextServer, ids: unknown): Promise
 }
 
 /**
- * Empty the playlist.
+ * Empty the playlist (kept as a recent one if it was played - `resume` as in
+ * addPaths).
  */
-export async function clearPlaylist(context: ContextServer): Promise<void> {
-  await runInTransaction(context, (ctx) => deleteAllItems(ctx));
+export async function clearPlaylist(context: ContextServer, resume: unknown = null): Promise<void> {
+  await runInTransaction(context, async (ctx) => {
+    await snapshotPlaylist(ctx, resume);
+    await deleteAllItems(ctx);
+  });
 }
 
 /**

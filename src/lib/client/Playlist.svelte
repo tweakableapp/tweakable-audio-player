@@ -36,7 +36,9 @@
   //   left of Time sets its width (`timeW`, in px). A double-click on a handle
   //   puts the default back. The page keeps both with the layout. The strip
   //   opens only while the pointer is over the Playlist bar (`barHover`, from
-  //   the page) or the strip (opening 300 ms after), or while a handle is
+  //   the page: not over its buttons nor just left of them) or the strip
+  //   (opening 300 ms after) - never while the Recent playlists menu is open
+  //   (`columnsOff`) -, or while a handle is
   //   dragged; it collapses 500 ms after that ends (CSS transition delays),
   //   taking no room.
   // - The "open files" button on the Playlist bar (+page.svelte, which calls
@@ -92,6 +94,11 @@
      * the column handles show.
      */
     barHover?: boolean;
+    /**
+     * A popup of the Playlist bar is open (the Recent playlists menu): the
+     * column strip stays closed, hovered or not.
+     */
+    columnsOff?: boolean;
   }
   const {
     playback,
@@ -101,6 +108,7 @@
     timeW = COLUMN_DEFAULTS.timeW,
     oncolumns,
     barHover = false,
+    columnsOff = false,
   }: Props = $props();
   const context = getAppContext();
 
@@ -697,7 +705,8 @@
   {#if playback.items.length}
     <div
       class="cols-bar"
-      class:shown={barHover || draggingHandle}
+      class:shown={(barHover && !columnsOff) || draggingHandle}
+      class:off={columnsOff && !draggingHandle}
       style:padding-right="{8 + scrollbarW}px"
     >
       <div
@@ -976,6 +985,18 @@
   .cols-bar.shown .col-handle {
     opacity: 1;
     transition-delay: 0.3s, 0s;
+  }
+  /*
+   * A popup of the Playlist bar is open: closed even under the pointer (it
+   * collapses at once).
+   */
+  .cols-bar.off .cols {
+    height: 0;
+    transition-delay: 0s;
+  }
+  .cols-bar.off .col-handle {
+    opacity: 0;
+    transition-delay: 0s;
   }
   .cols {
     display: flex;

@@ -9,7 +9,10 @@
   //     itself: Ctrl/Cmd + wheel over it (the rest of the window keeps its
   //     zoom), or its header's - / % / + control (ZoomControl, like the
   //     titlebar's; shown when Settings > Appearance > "Show zoom control" is
-  //     on - nothing is shown otherwise).
+  //     on - nothing is shown otherwise). Its bar's clock button opens the
+  //     recent playlists (RecentPlaylists), to continue one where it was
+  //     left; RecentNotice, under the bar, offers to continue a list dropped
+  //     again.
   //   - BOTTOM RIGHT (resizable): the player - album art, current track,
   //     progress bar, playing controls and volume (Player).
   // The panel sizes and the playlist's zoom + column sizes persist across
@@ -29,6 +32,8 @@
   import Player from '$lib/client/Player.svelte';
   import { Playback } from '$lib/client/playback.svelte';
   import Icon from '$lib/client/Icon.svelte';
+  import RecentPlaylists from '$lib/client/RecentPlaylists.svelte';
+  import RecentNotice from '$lib/client/RecentNotice.svelte';
 
   import type { PageProps } from './$types';
 
@@ -76,6 +81,21 @@
   let streamsList: ReturnType<typeof StreamsList> | undefined = $state();
   let playlist: ReturnType<typeof Playlist> | undefined = $state();
   /**
+   * The Playlist bar's "Recent" menu, while open: under its button (x = the
+   * button's right edge).
+   */
+  let recentMenu: { x: number; y: number } | null = $state(null);
+  let recentButton: HTMLElement | undefined = $state();
+
+  function toggleRecent(button: HTMLElement) {
+    if (recentMenu) {
+      recentMenu = null;
+      return;
+    }
+    const r = button.getBoundingClientRect();
+    recentMenu = { x: r.right, y: r.bottom + 4 };
+  }
+  /**
    * The Playlist bar's "open files" button (Settings > Appearance; on by
    * default): seeded from the server load, then kept in step live by the
    * settings' tweakable:open-files-button-changed event.
@@ -113,19 +133,29 @@
   let timeW = $state(clampColumn(savedLayout?.timeW, 'timeW'));
   /**
    * The pointer is over the Playlist bar: the Playlist shows its column
-   * handles.
+   * handles. Not over its buttons (Recent playlists, Open files) nor
+   * RECENT_BUTTON_MARGIN px left of them: a pointer on its way to a button
+   * would open the strip for nothing.
    */
   let playlistBarHover = $state(false);
   let playlistBarEl: HTMLElement | undefined = $state();
+  /**
+   * How far left of the Recent playlists button the bar stops opening the
+   * column strip, in CSS px.
+   */
+  const RECENT_BUTTON_MARGIN = 32;
   $effect(() => {
     const el = playlistBarEl;
     if (!el) return;
-    const enter = () => (playlistBarHover = true);
+    const move = (e: PointerEvent) => {
+      const left = recentButton?.getBoundingClientRect().left;
+      playlistBarHover = left == null || e.clientX < left - RECENT_BUTTON_MARGIN;
+    };
     const leave = () => (playlistBarHover = false);
-    el.addEventListener('pointerenter', enter);
+    el.addEventListener('pointermove', move);
     el.addEventListener('pointerleave', leave);
     return () => {
-      el.removeEventListener('pointerenter', enter);
+      el.removeEventListener('pointermove', move);
       el.removeEventListener('pointerleave', leave);
     };
   });
@@ -288,6 +318,21 @@
               />
             </div>
           {/if}
+          <button
+            class="head-btn head-recent"
+            type="button"
+            aria-haspopup="dialog"
+            aria-expanded={recentMenu != null}
+            title={context.t(
+              'Recent playlists: continue one where you left it',
+              "Listes récentes : en reprendre une là où vous l'avez laissée",
+            )}
+            aria-label={context.t('Recent playlists', 'Listes récentes')}
+            bind:this={recentButton}
+            onclick={(e) => toggleRecent(e.currentTarget)}
+          >
+            <Icon name="history" size={15} />
+          </button>
           {#if openFilesButton}
             <button
               class="head-open"
@@ -301,6 +346,7 @@
           {/if}
         </div>
       </header>
+      <RecentNotice {playback} />
       <div class="section-body flush">
         <Playlist
           bind:this={playlist}
@@ -310,6 +356,7 @@
           {titleShare}
           {timeW}
           barHover={playlistBarHover}
+          columnsOff={recentMenu != null}
           oncolumns={(sizes) => {
             if (sizes.titleShare != null) titleShare = sizes.titleShare;
             if (sizes.timeW != null) timeW = sizes.timeW;
@@ -330,6 +377,16 @@
     </div>
   </section>
 </main>
+
+{#if recentMenu}
+  <RecentPlaylists
+    x={recentMenu.x}
+    y={recentMenu.y}
+    {playback}
+    anchor={recentButton}
+    onClose={() => (recentMenu = null)}
+  />
+{/if}
 
 <style>
   /*

@@ -104,9 +104,13 @@ const {
   crashBackoffMs,
 } = require('./backend-supervise.cjs');
 /**
+ * The app's global shortcuts (keys that work from anywhere) - see
+ * electron/global-shortcuts.cjs.
+ */
+const { createGlobalShortcuts } = require('./global-shortcuts.cjs');
+/**
  * The audio player's own pieces (media shortcuts, folder picker, show in
- * folder) - see electron/audio-player.cjs. Required before the app is ready: it
- * sets a Wayland switch.
+ * folder) - see electron/audio-player.cjs.
  */
 const { createAudioPlayer } = require('./audio-player.cjs');
 
@@ -369,10 +373,39 @@ function savePrefs() {
 }
 
 /**
- * The media shortcuts keep their keys in these preferences
- * (prefs.mediaShortcuts).
+ * The app's global shortcuts: keys that work even while another app has the
+ * focus. The media keys are defined in electron/audio-player.cjs. To add one,
+ * define it here - never call Electron's globalShortcut.register() directly
+ * (on Linux under Wayland the key would also reach the app in front):
+ *
+ *   globalShortcuts.define({
+ *     id: 'new-note',
+ *     label: () => t('New note', 'Nouvelle note'),
+ *     key: 'Control+Alt+N',
+ *     run: () => { ... },   // optional: what it does in the main process
+ *   });
+ *
+ * A press also reaches the page (window.tweakable.shortcuts.onPressed), and
+ * every shortcut shows in Settings > Shortcuts, where the user changes its
+ * key. Created before the app is ready (it sets a Wayland switch).
  */
-const audioPlayer = createAudioPlayer({ prefs, savePrefs, getMainWindow: () => mainWindow });
+const globalShortcuts = createGlobalShortcuts({
+  prefs,
+  savePrefs,
+  getMainWindow: () => mainWindow,
+});
+
+/**
+ * The audio player's own main-process pieces; its media keys are global
+ * shortcuts.
+ */
+const audioPlayer = createAudioPlayer({
+  prefs,
+  savePrefs,
+  getMainWindow: () => mainWindow,
+  globalShortcuts,
+  t,
+});
 
 /**
  * Theme: system | light | dark. nativeTheme.themeSource decides what the
@@ -2711,6 +2744,7 @@ if (!app.requestSingleInstanceLock()) {
     }
     Menu.setApplicationMenu(buildAppMenu());
     registerIpc();
+    globalShortcuts.registerIpc();
     audioPlayer.registerIpc();
     if (trayIconVisible()) setupTray();
     listenForCoreCommands();
@@ -2723,7 +2757,7 @@ if (!app.requestSingleInstanceLock()) {
     }
     createWindow();
     watchDisplays();
-    audioPlayer.registerShortcuts();
+    globalShortcuts.start();
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
     });
@@ -2765,7 +2799,7 @@ if (!app.requestSingleInstanceLock()) {
     e.preventDefault();
     saveWindowStateForQuit();
     console.log('[app] quitting'); // the core supervisor's quit marker (layer 1)
-    audioPlayer.releaseShortcuts();
+    globalShortcuts.release();
     // The whole quit's budget, in case the main thread wedges BEFORE app.exit
     // (the backend kill grace + the failsafe below + the exit's own 1.5s).
     armExitWatchdog(STOP_GRACE_MS + 1000 + 1500);

@@ -370,7 +370,10 @@
       if (autoplay) startPlaying();
     }
     savedAt = startAt;
-    if (autoplay) playback.saveResume(0);
+    // The Playback's position: set by saveResume when it plays (saved for the
+    // next launch too), else here.
+    if (autoplay) playback.saveResume(live ? 0 : startAt);
+    else playback.position = live ? 0 : startAt;
     // A track's cover, or an online stream's own image (set in the Streams
     // list).
     setArt(id, await fetchImage(`/api/playlist/${item.id}/cover`));
@@ -553,9 +556,10 @@
 
   // The global media shortcuts (electron/audio-player.cjs, Settings >
   // Shortcuts) do what the buttons do, even while another app has the focus.
-  // Play/Pause with nothing loaded starts the playlist.
+  // A press comes with the shortcut's id, the action's name. Play/Pause with
+  // nothing loaded starts the playlist.
   onMount(() =>
-    window.tweakable?.shortcuts?.onCommand?.((action: string) => {
+    window.tweakable?.shortcuts?.onPressed?.((action: string) => {
       if (action === 'playPause') {
         if (track) togglePlay();
         else if (playback.items.length) playback.play(playback.items[0]);
@@ -621,10 +625,12 @@
    */
   function onEnded() {
     playback.playing = false;
-    // The end of the playlist: the next launch starts this track over.
+    // The end of the playlist: the next launch starts this track over, and the
+    // playlist counts as heard to its end (a recent copy of it plays again
+    // from the start).
     if (!playback.next()) {
       savedAt = 0;
-      playback.saveResume(0);
+      playback.saveResume(0, true);
     }
   }
 
@@ -756,6 +762,7 @@
     ontimeupdate={() => {
       const t = audio?.currentTime ?? 0;
       position = track?.hls ? (Number.isNaN(hlsTimeBase) ? 0 : Math.max(0, t - hlsTimeBase)) : t;
+      if (track && !track.live) playback.position = t;
       if (playback.playing) rememberPosition();
     }}
     ondurationchange={onDurationChange}

@@ -1,10 +1,8 @@
-// SPDX-License-Identifier: LicenseRef-Tweakable
-// Copyright (c) Tweakable - https://tweakable.app/license
 //==============================================================================
-// shortcutKeys.ts - the global media shortcuts' keys (Settings > Shortcuts):
-// turning a key press into an Electron accelerator ('Control+Alt+num0', what
-// electron/audio-player.cjs registers), showing one on screen ('Ctrl+Alt+Num
-// 0'), and which keys are allowed alone.
+// shortcutKeys.ts - the global shortcuts' keys (Settings > Shortcuts): turning
+// a key press into an Electron accelerator ('Control+Alt+num0', what
+// electron/global-shortcuts.cjs registers), showing one on screen
+// ('Ctrl+Alt+Num 0'), and which keys are allowed alone.
 //==============================================================================
 
 /**

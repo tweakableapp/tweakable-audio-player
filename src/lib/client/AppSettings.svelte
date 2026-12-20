@@ -33,7 +33,7 @@
     ZOOM_CONTROL_EVENT,
   } from './appearancePrefs.svelte';
   import { darkMode, followDarkMode } from './darkMode.svelte';
-  import { accelFor, formatAccel, needsModifier } from '$lib/common/shortcutKeys';
+  import ShortcutsSettings from './ShortcutsSettings.svelte';
   import {
     DEFAULT_REPLAYGAIN,
     REPLAYGAIN_PREAMP_MAX,
@@ -60,15 +60,17 @@
    */
   const isMac = tw()?.platform === 'darwin';
 
-  const SECTIONS = [
-    { id: 'appearance', label: () => context.t('Appearance', 'Apparence') },
-    { id: 'playback', label: () => context.t('Playback', 'Lecture') },
-    { id: 'language', label: () => context.t('Language', 'Langue') },
-    { id: 'recording', label: () => context.t('Recording', 'Enregistrement') },
-    { id: 'shortcuts', label: () => context.t('Shortcuts', 'Raccourcis') },
-    { id: 'open-with', label: () => context.t('Open with', 'Ouvrir avec') },
-    { id: 'about', label: () => context.t('About', 'À propos') },
-  ];
+  const SECTIONS = $derived(
+    [
+      { id: 'appearance', label: () => context.t('Appearance', 'Apparence') },
+      { id: 'playback', label: () => context.t('Playback', 'Lecture') },
+      { id: 'language', label: () => context.t('Language', 'Langue') },
+      { id: 'recording', label: () => context.t('Recording', 'Enregistrement') },
+      { id: 'shortcuts', label: () => context.t('Shortcuts', 'Raccourcis') },
+      { id: 'open-with', label: () => context.t('Open with', 'Ouvrir avec') },
+      { id: 'about', label: () => context.t('About', 'À propos') },
+    ].filter((s) => s.id !== 'shortcuts' || hasShortcuts),
+  );
 
   let open = $state(false);
   let section = $state('appearance');
@@ -97,15 +99,10 @@
    */
   let zoom = $state(1);
   /**
-   * The global media shortcuts (the app's own main process): { keys, defaults,
-   * status }.
+   * Whether the app has global shortcuts (the media keys, and any other
+   * defined in electron/main.cjs): the Shortcuts section only shows then.
    */
-  let shortcuts: any = $state(null);
-  /**
-   * The action whose new key is being typed, or null.
-   */
-  let capturing: string | null = $state(null);
-  let shortcutError = $state('');
+  let hasShortcuts = $state(false);
 
   const currentLang = $derived(context.getCurrentLang());
 
@@ -208,84 +205,12 @@
       appVersionShown = (await t.win?.getAppVersionShown?.()) ?? true;
       tweakableVersionsShown = (await t.win?.getTweakableVersionsShown?.()) ?? false;
       trayIcon = (await t.tray?.get?.()) ?? true;
-      shortcuts = (await t.shortcuts?.get?.()) ?? null;
+      hasShortcuts = ((await t.shortcuts?.get?.())?.shortcuts?.length ?? 0) > 0;
     }
   }
 
   function closeModal() {
-    if (capturing) void endCapture();
     open = false;
-  }
-
-  /**
-   * --- Shortcuts ---
-   */
-  const SHORTCUT_ACTIONS = [
-    { id: 'playPause', label: () => context.t('Play / Pause', 'Lecture / Pause') },
-    { id: 'stop', label: () => context.t('Stop', 'Arrêt') },
-    { id: 'previous', label: () => context.t('Previous track', 'Piste précédente') },
-    { id: 'next', label: () => context.t('Next track', 'Piste suivante') },
-  ];
-  /**
-   * How an accelerator reads on screen ('Ctrl+Alt+Num 0'); "None" when there is
-   * no key.
-   */
-  const showAccel = (accel: string) => formatAccel(accel) || context.t('None', 'Aucun');
-
-  async function startCapture(action: string) {
-    shortcutError = '';
-    capturing = action;
-    // Release the global keys meanwhile, or the combination being typed would
-    // never reach us.
-    shortcuts = (await tw()?.shortcuts?.suspend?.(true)) ?? shortcuts;
-  }
-
-  async function endCapture(action?: string, accel?: string) {
-    capturing = null;
-    shortcutError = ''; // a refused key's message goes with the capture
-    // The key button keeps no focus, so the keyup of a typed Space/Enter cannot
-    // click it again.
-    (document.activeElement as HTMLElement | null)?.blur?.();
-    const s = tw()?.shortcuts;
-    if (!s) return;
-    shortcuts = action != null ? await s.set(action, accel) : await s.suspend(false);
-  }
-
-  /**
-   * While capturing, every key press is the new combination (caught before the
-   * modal's Escape).
-   */
-  function onCaptureKey(e: KeyboardEvent) {
-    if (!capturing) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    const plain = !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey;
-    if (plain && e.key === 'Escape') return void endCapture();
-    if (plain && (e.key === 'Backspace' || e.key === 'Delete')) {
-      return void endCapture(capturing, '');
-    }
-    const accel = accelFor(e);
-    if (!accel) return; // only modifiers so far
-    // Plain keys would be taken from every app: ask for a modifier, except
-    // F-keys and media keys.
-    if (needsModifier(accel)) {
-      shortcutError = context.t(
-        'Add Ctrl, Alt, Shift or Meta to the key (Escape cancels).',
-        'Ajoutez Ctrl, Alt, Maj ou Méta à la touche (Échap annule).',
-      );
-      return;
-    }
-    const other = SHORTCUT_ACTIONS.find(
-      (a) => a.id !== capturing && shortcuts?.keys?.[a.id] === accel,
-    );
-    if (other) {
-      shortcutError = context.t(
-        `${showAccel(accel)} is already used by "${other.label()}".`,
-        `${showAccel(accel)} est déjà utilisé par « ${other.label()} ».`,
-      );
-      return;
-    }
-    void endCapture(capturing, accel);
   }
 
   async function setTheme(next: string) {
@@ -462,7 +387,6 @@
       if (e.key === 'Escape' && open) closeModal();
     };
     document.addEventListener('keydown', onKey);
-    window.addEventListener('keydown', onCaptureKey, true);
     // Track the live window zoom (initial + Ctrl/Cmd+wheel updates) so the Mac
     // close dot stays a constant real size, mirroring Titlebar.svelte.
     const w = tw()?.win;
@@ -473,8 +397,6 @@
     return () => {
       window.removeEventListener('tweakable:open-settings', onOpen);
       document.removeEventListener('keydown', onKey);
-      window.removeEventListener('keydown', onCaptureKey, true);
-      if (capturing) void endCapture();
     };
   });
 
@@ -959,50 +881,9 @@
                   'Des touches qui contrôlent le lecteur de partout, même quand une autre application est au premier plan. Cliquez sur une touche pour la changer, puis tapez la nouvelle combinaison : Échap annule, Retour arrière la retire.',
                 )}
               </p>
-              {#if !shortcuts}
-                <p class="a-help">
-                  {context.t(
-                    'Not available here (the app is not running in its desktop window).',
-                    "Non disponible ici (l'application ne tourne pas dans sa fenêtre de bureau).",
-                  )}
-                </p>
-              {:else}
-                <div class="a-field a-shortcuts">
-                  {#each SHORTCUT_ACTIONS as a (a.id)}
-                    {@const accel = shortcuts.keys?.[a.id] ?? ''}
-                    <div class="a-shortcut-row">
-                      <span class="a-toggle-label">{a.label()}</span>
-                      <button
-                        class="a-key"
-                        class:capturing={capturing === a.id}
-                        type="button"
-                        onclick={() => (capturing === a.id ? endCapture() : startCapture(a.id))}
-                        >{capturing === a.id
-                          ? context.t('Press the keys…', 'Tapez les touches…')
-                          : showAccel(accel)}</button
-                      >
-                      <button
-                        class="a-btn a-btn-ghost"
-                        type="button"
-                        disabled={capturing != null || accel === shortcuts.defaults?.[a.id]}
-                        onclick={() => endCapture(a.id, shortcuts.defaults?.[a.id])}
-                        >{context.t('Default', 'Par défaut')}</button
-                      >
-                      {#if shortcuts.status?.[a.id] === 'taken' && capturing == null}
-                        <span class="a-error a-shortcut-note"
-                          >{context.t(
-                            'Not available: another app or the system already uses this combination.',
-                            'Indisponible : une autre application ou le système utilise déjà cette combinaison.',
-                          )}</span
-                        >
-                      {/if}
-                    </div>
-                  {/each}
-                  {#if shortcutError}
-                    <p class="a-error">{shortcutError}</p>
-                  {/if}
-                </div>
-              {/if}
+              <div class="a-field">
+                <ShortcutsSettings />
+              </div>
             {:else if section === 'open-with'}
               <h2>{context.t('Suggested for these files', 'Proposée pour ces fichiers')}</h2>
               <p class="a-help">
@@ -1465,42 +1346,6 @@
     font-size: 12px;
     color: #cf2331;
   }
-  /* Shortcuts: action name, its key (click to change), Default. */
-  .a-shortcut-row {
-    display: grid;
-    grid-template-columns: 140px 190px auto;
-    align-items: center;
-    gap: 6px 10px;
-  }
-  .a-shortcut-row .a-btn {
-    align-self: center;
-    justify-self: start;
-    padding: 5px 10px;
-  }
-  .a-shortcut-note {
-    grid-column: 2 / -1;
-  }
-  .a-key {
-    font: inherit;
-    font-family: ui-monospace, 'DejaVu Sans Mono', monospace;
-    font-size: 12px;
-    padding: 6px 9px;
-    border: 1px solid #c4c4cc;
-    border-radius: 6px;
-    background: #fff;
-    color: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
-  .a-key:hover {
-    border-color: #a9a9b3;
-  }
-  .a-key.capturing {
-    outline: 2px solid #565663;
-    outline-offset: -1px;
-    font-family: inherit;
-    color: #6b6b73;
-  }
   /*
    * Toggle row + switch - same shapes as the assistant's Settings modal, so the
    * two feel like one product.
@@ -1645,17 +1490,6 @@
     opacity: 0.55;
     cursor: not-allowed;
   }
-  .a-btn.a-btn-ghost {
-    background: linear-gradient(#fff, #f1f1f4);
-    color: #1f1f26;
-    font-weight: 400;
-    border-color: #c6c6ce;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
-  }
-  .a-btn.a-btn-ghost:hover:not(:disabled) {
-    background: linear-gradient(#fafafb, #e8e8ec);
-    border-color: #b4b4bd;
-  }
 
   /*
    * Open with: the declared extensions as chips, then the OS's own "make it the
@@ -1770,31 +1604,8 @@
     .a-input:focus {
       outline-color: #8a8a96;
     }
-    .a-key {
-      background: #1b1b1f;
-      border-color: #45454d;
-    }
-    .a-key:hover {
-      border-color: #5a5a63;
-    }
-    .a-key.capturing {
-      outline-color: #8a8a96;
-      color: #a0a0a8;
-    }
     .a-error {
       color: #ff6b6b;
-    }
-    .a-btn.a-btn-ghost {
-      background: linear-gradient(#46464e, #393940);
-      color: #ededf1;
-      border-color: #55555e;
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.06),
-        0 1px 2px rgba(0, 0, 0, 0.45);
-    }
-    .a-btn.a-btn-ghost:hover:not(:disabled) {
-      background: linear-gradient(#4f4f58, #424249);
-      border-color: #66666f;
     }
     .a-empty {
       border-color: #3a3a40;

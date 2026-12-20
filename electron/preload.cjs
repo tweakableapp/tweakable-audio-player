@@ -143,18 +143,29 @@ contextBridge.exposeInMainWorld('tweakable', {
     get: () => ipcRenderer.invoke('tray:get'),
     set: (v) => ipcRenderer.invoke('tray:set', v),
   },
-  // Global media shortcuts (system-wide keys for play/pause, stop, previous,
-  // next). get/set/suspend resolve to { keys, defaults, status }; onCommand
-  // receives the action of a pressed key and returns an unsubscribe function
-  // (electron/audio-player.cjs).
+  // The app's global shortcuts (electron/global-shortcuts.cjs): keys that work
+  // from anywhere. get / set / suspend / confirm resolve to { shortcuts: [{ id,
+  // label, key, defaultKey, status, systemKey }], system, waylandFallback };
+  // onChange receives that state again when it changes later (under Wayland
+  // the desktop answers after a while); confirm asks the desktop to hold the
+  // keys it does not hold yet; configure opens the system's keyboard settings
+  // when the desktop offers it; onPressed receives the id of a pressed
+  // shortcut. onChange / onPressed return an unsubscribe function.
   shortcuts: {
     get: () => ipcRenderer.invoke('shortcuts:get'),
-    set: (action, accel) => ipcRenderer.invoke('shortcuts:set', action, accel),
+    set: (id, accel) => ipcRenderer.invoke('shortcuts:set', id, accel),
     suspend: (on) => ipcRenderer.invoke('shortcuts:suspend', !!on),
-    onCommand: (cb) => {
-      const handler = (_e, action) => cb(String(action));
-      ipcRenderer.on('media:command', handler);
-      return () => ipcRenderer.removeListener('media:command', handler);
+    confirm: () => ipcRenderer.invoke('shortcuts:confirm'),
+    configure: () => ipcRenderer.invoke('shortcuts:configure'),
+    onChange: (cb) => {
+      const handler = (_e, state) => cb(state);
+      ipcRenderer.on('shortcuts:changed', handler);
+      return () => ipcRenderer.removeListener('shortcuts:changed', handler);
+    },
+    onPressed: (cb) => {
+      const handler = (_e, id) => cb(String(id));
+      ipcRenderer.on('shortcuts:pressed', handler);
+      return () => ipcRenderer.removeListener('shortcuts:pressed', handler);
     },
   },
   // The app's own theme (system | light | dark), backed by nativeTheme in the
