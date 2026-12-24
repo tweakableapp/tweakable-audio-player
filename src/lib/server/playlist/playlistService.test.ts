@@ -250,4 +250,70 @@ describe('audioResponse', () => {
   it('answers 404 for a missing file', async () => {
     expect((await audioResponse(join(music, 'gone.mp3'), null)).status).toBe(404);
   });
+
+  /**
+   * A FLAC-like file: the "fLaC" marker, then a STREAMINFO block (type 0), a
+   * PICTURE block (type 6) with an empty MIME type, a PADDING block (type 1,
+   * the last) and some "audio" bytes - after an ID3v2 tag if `id3` is given.
+   */
+  function flacFile(name: string, id3 = false): { path: string; bytes: Buffer } {
+    const block = (head: number, data: Buffer) =>
+      Buffer.concat([Buffer.from([head, 0, 0, data.length]), data]);
+    const bytes = Buffer.concat([
+      id3 ? Buffer.from([0x49, 0x44, 0x33, 3, 0, 0, 0, 0, 0, 2, 0, 0]) : Buffer.alloc(0),
+      Buffer.from('fLaC'),
+      block(0, Buffer.alloc(34, 7)),
+      block(6, Buffer.from([0, 0, 0, 3, 0, 0, 0, 0, 0xff, 0xd8])),
+      block(0x80 | 1, Buffer.alloc(5)),
+      Buffer.from('AUDIO'),
+    ]);
+    const path = join(music, name);
+    writeFileSync(path, bytes);
+    return { path, bytes };
+  }
+
+  it("sends a FLAC file's album art as padding (a broken one must not stop it playing)", async () => {
+    for (const id3 of [false, true]) {
+      const { path, bytes } = flacFile(`art${id3 ? '-id3' : ''}.flac`, id3);
+      const pictureAt = (id3 ? 12 : 0) + 4 + 4 + 34;
+      const expected = Buffer.from(bytes);
+      expected[pictureAt] = 1;
+
+      const res = await audioResponse(path, null);
+      expect(res.headers.get('content-type')).toBe('audio/flac');
+      expect(res.headers.get('content-length')).toBe(String(bytes.length));
+      expect(Buffer.from(await res.arrayBuffer())).toEqual(expected);
+
+      // A range over the block's head, and one past it (sent as on disk).
+      const over = await audioResponse(path, `bytes=${pictureAt - 1}-${pictureAt + 1}`);
+      expect([...Buffer.from(await over.arrayBuffer())]).toEqual([bytes[pictureAt - 1], 1, 0]);
+      const past = await audioResponse(path, `bytes=${pictureAt + 1}-`);
+      expect(Buffer.from(await past.arrayBuffer())).toEqual(bytes.subarray(pictureAt + 1));
+    }
+  });
+
+  it('keeps the "last block" bit of a FLAC picture block it turns into padding', async () => {
+    const bytes = Buffer.concat([
+      Buffer.from('fLaC'),
+      Buffer.from([0, 0, 0, 2, 9, 9]),
+      Buffer.from([0x80 | 6, 0, 0, 1, 0]),
+      Buffer.from('AUDIO'),
+    ]);
+    const path = join(music, 'last-art.flac');
+    writeFileSync(path, bytes);
+    const sent = Buffer.from(await (await audioResponse(path, null)).arrayBuffer());
+    expect(sent[10]).toBe(0x80 | 1);
+    expect(sent.subarray(11)).toEqual(bytes.subarray(11));
+  });
+
+  it('sends a .flac file that is not FLAC, and other files, as they are', async () => {
+    const path = join(music, 'not-really.flac');
+    writeFileSync(path, Buffer.from([6, 0, 0, 1, 0, 1, 2]));
+    expect([...Buffer.from(await (await audioResponse(path, null)).arrayBuffer())]).toEqual([
+      6, 0, 0, 1, 0, 1, 2,
+    ]);
+    const mp3 = join(music, 'flac-looking.mp3');
+    writeFileSync(mp3, Buffer.concat([Buffer.from('fLaC'), Buffer.from([6, 0, 0, 1, 0])]));
+    expect(Buffer.from(await (await audioResponse(mp3, null)).arrayBuffer())[4]).toBe(6);
+  });
 });

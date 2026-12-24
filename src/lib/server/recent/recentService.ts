@@ -53,7 +53,7 @@ export type { RecentPlaylist };
 /**
  * How many recent playlists are kept (the oldest goes first).
  */
-export const MAX_RECENT = 10;
+export const MAX_RECENT = 6;
 
 /**
  * A dropped list that has a copy is offered to continue only when it was left
@@ -172,11 +172,12 @@ function describe(
 }
 
 /**
- * The recent playlists, the latest first.
+ * The recent playlists, the latest first: at most MAX_RECENT, even when more
+ * were kept under a higher limit (they go at the next snapshot).
  */
 export async function listRecentPlaylists(context: ContextServer): Promise<RecentPlaylist[]> {
   const out: RecentPlaylist[] = [];
-  for (const row of await listRecent(context)) {
+  for (const row of (await listRecent(context)).slice(0, MAX_RECENT)) {
     out.push(describe(context, row, await listRecentItems(context, row.id)));
   }
   return out;

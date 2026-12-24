@@ -16,6 +16,7 @@ import { ContextServer } from '../context';
 import { closeDb, getDbClient } from '../db';
 import { addPaths, addStreamToPlaylist, clearPlaylist } from '../playlist/playlistService';
 import type { NewPlaylistItem } from '../playlist/playlistRepository';
+import { insertRecent } from './recentRepository';
 import { saveResume } from '../settings/settingsService';
 import { addStream } from '../streams/streamsService';
 import {
@@ -200,6 +201,31 @@ describe('recentService', () => {
     await forgetRecentPlaylist(context, recent.id);
     await forgetRecentPlaylist(context, 'x'); // ignored
     expect(await listRecentPlaylists(context)).toEqual([]);
+  });
+
+  it('lists only the latest ones when more were kept under a higher limit', async () => {
+    for (let i = 0; i < MAX_RECENT + 4; i++) {
+      const source = join(tmpDir, `old-${i}.mp3`);
+      await insertRecent(
+        context,
+        { savedAt: i + 1, signature: `old-${i}`, index: 0, position: 1, finished: false },
+        [
+          {
+            kind: 'track',
+            source,
+            title: `${i}`,
+            artist: '',
+            album: '',
+            duration: null,
+            streamId: null,
+          },
+        ],
+      );
+    }
+    const recent = await listRecentPlaylists(context);
+    expect(recent.map((r) => r.label)).toEqual(
+      Array.from({ length: MAX_RECENT }, (_, i) => `${MAX_RECENT + 3 - i}`),
+    );
   });
 });
 
