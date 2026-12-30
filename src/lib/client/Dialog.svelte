@@ -65,8 +65,8 @@
         <button
           class="ui-icon-btn close"
           type="button"
-          title={context.t('Close', 'Fermer')}
-          aria-label={context.t('Close', 'Fermer')}
+          title={context.t('Close', 'Fermer', 'Schließen', 'Cerrar', '閉じる')}
+          aria-label={context.t('Close', 'Fermer', 'Schließen', 'Cerrar', '閉じる')}
           onclick={onclose}
         >
           <Icon name="close" size={18} />

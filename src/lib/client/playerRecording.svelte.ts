@@ -87,15 +87,28 @@ export class PlayerRecording {
    */
   readonly title = $derived.by(() => {
     const t = this.#context.t.bind(this.#context);
-    if (this.recordingThis) return t('Stop recording', "Arrêter l'enregistrement");
+    if (this.recordingThis)
+      return t(
+        'Stop recording',
+        "Arrêter l'enregistrement",
+        'Aufnahme beenden',
+        'Detener la grabación',
+        '録音を停止',
+      );
     return this.recording.folder
       ? t(
           `Record this stream to ${this.recording.folder}`,
           `Enregistrer ce flux dans ${this.recording.folder}`,
+          `Diesen Stream in ${this.recording.folder} aufnehmen`,
+          `Grabar esta emisora en ${this.recording.folder}`,
+          `このストリームを${this.recording.folder}に録音`,
         )
       : t(
           'Record this stream (choose a recording folder first)',
           "Enregistrer ce flux (choisissez d'abord un dossier d'enregistrement)",
+          'Diesen Stream aufnehmen (wähle zuerst einen Aufnahmeordner)',
+          'Grabar esta emisora (primero elige una carpeta de grabaciones)',
+          'このストリームを録音（先に録音フォルダーを選択）',
         );
   });
 
@@ -111,20 +124,52 @@ export class PlayerRecording {
   #ended(s: RecordingStatus) {
     const t = this.#context.t.bind(this.#context);
     const name = s.file.split(/[\\/]/).pop() ?? '';
-    const saved = name ? t(` Saved: ${name}`, ` Enregistré : ${name}`) : '';
     if (s.endReason === 'user') {
       if (name)
-        this.#showNote(t(`Recording saved: ${name}`, `Enregistrement sauvegardé : ${name}`));
+        this.#showNote(
+          t(
+            `Recording saved: ${name}`,
+            `Enregistrement sauvegardé : ${name}`,
+            `Aufnahme gespeichert: ${name}`,
+            `Grabación guardada: ${name}`,
+            `録音を保存しました：${name}`,
+          ),
+        );
     } else if (s.endReason === 'guard') {
       this.#showNote(
-        t('Recording stopped (not continued).', 'Enregistrement arrêté (non poursuivi).') + saved,
+        name
+          ? t(
+              `Recording stopped (not continued). Saved: ${name}`,
+              `Enregistrement arrêté (non poursuivi). Enregistré : ${name}`,
+              `Aufnahme beendet (nicht fortgesetzt). Gespeichert: ${name}`,
+              `Grabación detenida (no se continuó). Archivo guardado: ${name}`,
+              `録音を停止しました（続行されませんでした）。保存しました：${name}`,
+            )
+          : t(
+              'Recording stopped (not continued).',
+              'Enregistrement arrêté (non poursuivi).',
+              'Aufnahme beendet (nicht fortgesetzt).',
+              'Grabación detenida (no se continuó).',
+              '録音を停止しました（続行されませんでした）。',
+            ),
       );
     } else if (s.endReason === 'dropped') {
       this.#showNote(
-        t(
-          'The stream dropped: recording stopped.',
-          "Le flux s'est coupé : enregistrement arrêté.",
-        ) + saved,
+        name
+          ? t(
+              `The stream dropped: recording stopped. Saved: ${name}`,
+              `Le flux s'est coupé : enregistrement arrêté. Enregistré : ${name}`,
+              `Der Stream ist abgebrochen: Die Aufnahme wurde beendet. Gespeichert: ${name}`,
+              `Se cortó la emisora: la grabación se detuvo. Archivo guardado: ${name}`,
+              `ストリームが切断されました：録音を停止しました。保存しました：${name}`,
+            )
+          : t(
+              'The stream dropped: recording stopped.',
+              "Le flux s'est coupé : enregistrement arrêté.",
+              'Der Stream ist abgebrochen: Die Aufnahme wurde beendet.',
+              'Se cortó la emisora: la grabación se detuvo.',
+              'ストリームが切断されました：録音を停止しました。',
+            ),
         true,
       );
     } else if (s.endReason === 'disk') {
@@ -132,6 +177,9 @@ export class PlayerRecording {
         t(
           'The recording could not be written to the disk.',
           "L'enregistrement n'a pas pu être écrit sur le disque.",
+          'Die Aufnahme konnte nicht auf die Festplatte geschrieben werden.',
+          'No se pudo escribir la grabación en el disco.',
+          '録音をディスクに書き込めませんでした。',
         ),
         true,
       );
@@ -167,6 +215,9 @@ export class PlayerRecording {
           : this.#context.t(
               'The recording could not start.',
               "L'enregistrement n'a pas pu démarrer.",
+              'Die Aufnahme konnte nicht starten.',
+              'No se pudo iniciar la grabación.',
+              '録音を開始できませんでした。',
             ),
         true,
       );

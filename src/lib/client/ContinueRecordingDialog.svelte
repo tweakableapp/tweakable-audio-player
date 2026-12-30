@@ -40,19 +40,37 @@
   $effect(() => continueBtn?.focus());
 </script>
 
-<Dialog title={context.t('Continue recording?', "Continuer l'enregistrement ?")} onclose={onstop}>
+<Dialog
+  title={context.t(
+    'Continue recording?',
+    "Continuer l'enregistrement ?",
+    'Aufnahme fortsetzen?',
+    '¿Continuar la grabación?',
+    '録音を続けますか？',
+  )}
+  onclose={onstop}
+>
   <p class="message">
     {context.t(
       `This stream has been recording for ${minutes} minutes. The recording stops in ${left} unless you continue it.`,
       `Ce flux est enregistré depuis ${minutes} minutes. L'enregistrement s'arrête dans ${left} si vous ne le poursuivez pas.`,
+      `Dieser Stream wird seit ${minutes} Minuten aufgenommen. Die Aufnahme endet in ${left}, wenn du sie nicht fortsetzt.`,
+      `Esta emisora lleva ${minutes} minutos grabándose. La grabación se detiene en ${left} si no la continúas.`,
+      `このストリームを${minutes}分間録音しています。続行しない場合、録音はあと${left}で停止します。`,
     )}
   </p>
   <div class="ui-actions">
     <button class="ui-btn" type="button" onclick={onstop}>
-      {context.t('Stop recording', "Arrêter l'enregistrement")}
+      {context.t(
+        'Stop recording',
+        "Arrêter l'enregistrement",
+        'Aufnahme beenden',
+        'Detener la grabación',
+        '録音を停止',
+      )}
     </button>
     <button class="ui-btn primary" type="button" bind:this={continueBtn} onclick={oncontinue}>
-      {context.t('Continue', 'Continuer')}
+      {context.t('Continue', 'Continuer', 'Weiter', 'Continuar', '続ける')}
     </button>
   </div>
 </Dialog>

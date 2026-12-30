@@ -229,6 +229,9 @@ export async function startRecording(
       context.t(
         'Choose a recording folder in Settings first.',
         "Choisissez d'abord un dossier d'enregistrement dans les Paramètres.",
+        'Wähle zuerst in den Einstellungen einen Aufnahmeordner.',
+        'Primero elige una carpeta de grabaciones en Ajustes.',
+        '先に設定で録音フォルダーを選んでください。',
       ),
     );
   }
@@ -239,6 +242,9 @@ export async function startRecording(
       context.t(
         `The recording folder can't be created: ${opts.folder}`,
         `Le dossier d'enregistrement ne peut pas être créé : ${opts.folder}`,
+        `Der Aufnahmeordner kann nicht erstellt werden: ${opts.folder}`,
+        `No se puede crear la carpeta de grabaciones: ${opts.folder}`,
+        `録音フォルダーを作成できません：${opts.folder}`,
       ),
     );
   }
@@ -251,6 +257,9 @@ export async function startRecording(
       context.t(
         'The stream could not be reached for recording.',
         "Le flux n'a pas pu être joint pour l'enregistrer.",
+        'Der Stream war für die Aufnahme nicht erreichbar.',
+        'No se pudo conectar con la emisora para grabarla.',
+        '録音のためにストリームに接続できませんでした。',
       ),
     );
   }
@@ -260,7 +269,13 @@ export async function startRecording(
     req.destroy();
     if (gen !== generation) return recordingStatus(); // stopped / restarted meanwhile
     throw new Error(
-      context.t('This address does not send audio.', "Cette adresse n'envoie pas de l'audio."),
+      context.t(
+        'This address does not send audio.',
+        "Cette adresse n'envoie pas de l'audio.",
+        'Diese Adresse sendet kein Audio.',
+        'Esta dirección no envía audio.',
+        'このアドレスからは音声が送られてきません。',
+      ),
     );
   }
 

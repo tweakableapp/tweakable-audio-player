@@ -259,6 +259,9 @@
       message = context.t(
         'The new order could not be saved.',
         "Le nouvel ordre n'a pas pu être enregistré.",
+        'Die neue Reihenfolge konnte nicht gespeichert werden.',
+        'No se pudo guardar el nuevo orden.',
+        '新しい順序を保存できませんでした。',
       );
     }
   }
@@ -304,11 +307,27 @@
     try {
       await playback.addStream(streamId, at);
     } catch {
-      message = context.t('The stream could not be added.', "Le flux n'a pas pu être ajouté.");
+      message = context.t(
+        'The stream could not be added.',
+        "Le flux n'a pas pu être ajouté.",
+        'Der Stream konnte nicht hinzugefügt werden.',
+        'No se pudo añadir la emisora.',
+        'ストリームを追加できませんでした。',
+      );
     } finally {
       adding = false;
     }
   }
+
+  const notAdded = $derived(
+    context.t(
+      'The files could not be added.',
+      "Les fichiers n'ont pas pu être ajoutés.",
+      'Die Dateien konnten nicht hinzugefügt werden.',
+      'No se pudieron añadir los archivos.',
+      'ファイルを追加できませんでした。',
+    ),
+  );
 
   async function add(files: File[]) {
     const at = dropAt; // read now: the drop has just happened
@@ -322,13 +341,13 @@
         message = context.t(
           'No audio files in what was dropped.',
           'Aucun fichier audio dans ce qui a été déposé.',
+          'Unter den abgelegten Dateien sind keine Audiodateien.',
+          'No hay archivos de audio en lo que se soltó.',
+          'ドロップされたものにオーディオファイルがありません。',
         );
       }
     } catch {
-      message = context.t(
-        'The files could not be added.',
-        "Les fichiers n'ont pas pu être ajoutés.",
-      );
+      message = notAdded;
     } finally {
       adding = false;
     }
@@ -373,13 +392,13 @@
         message = context.t(
           'No audio files among the selected files.',
           'Aucun fichier audio parmi les fichiers choisis.',
+          'Keine Audiodateien unter den ausgewählten Dateien.',
+          'No hay archivos de audio entre los archivos seleccionados.',
+          '選択したファイルにオーディオファイルがありません。',
         );
       }
     } catch {
-      message = context.t(
-        'The files could not be added.',
-        "Les fichiers n'ont pas pu être ajoutés.",
-      );
+      message = notAdded;
     } finally {
       adding = false;
     }
@@ -399,6 +418,9 @@
       message = context.t(
         'The selection could not be removed.',
         "La sélection n'a pas pu être retirée.",
+        'Die Auswahl konnte nicht entfernt werden.',
+        'No se pudo quitar la selección.',
+        '選択した項目を削除できませんでした。',
       );
       return;
     }
@@ -415,7 +437,13 @@
       await playback.clear();
       selectOnly(null);
     } catch {
-      message = context.t('The playlist could not be cleared.', "La liste n'a pas pu être vidée.");
+      message = context.t(
+        'The playlist could not be cleared.',
+        "La liste n'a pas pu être vidée.",
+        'Die Wiedergabeliste konnte nicht geleert werden.',
+        'No se pudo vaciar la lista de reproducción.',
+        'プレイリストをクリアできませんでした。',
+      );
     }
   }
 
@@ -512,6 +540,18 @@
    * pointer leaves it), or null.
    */
   let draggingHandle: 'split' | 'time' | null = $state(null);
+  /**
+   * The handles' tooltip.
+   */
+  const handleTip = $derived(
+    context.t(
+      'Drag to resize, double-click to reset',
+      'Glissez pour redimensionner, double-cliquez pour rétablir',
+      'Ziehen zum Ändern der Größe, Doppelklick zum Zurücksetzen',
+      'Arrastra para cambiar el tamaño, doble clic para restablecer',
+      'ドラッグでサイズ変更、ダブルクリックでリセット',
+    ),
+  );
 
   /**
    * Follow a pointer drag on a handle: `move` gets how far the pointer went
@@ -649,6 +689,9 @@
       message = context.t(
         'This file could not be found (moved or deleted?).',
         'Ce fichier est introuvable (déplacé ou supprimé ?).',
+        'Diese Datei wurde nicht gefunden (verschoben oder gelöscht?).',
+        'No se encontró este archivo (¿se movió o se eliminó?).',
+        'このファイルが見つかりませんでした（移動または削除された可能性があります）。',
       );
     }
   }
@@ -662,14 +705,35 @@
    * True while "Clear the playlist" waits for its confirmation.
    */
   let confirmClear = $state(false);
+  const clearLabel = $derived(
+    context.t(
+      'Clear the playlist',
+      'Vider la liste de lecture',
+      'Wiedergabeliste leeren',
+      'Vaciar la lista de reproducción',
+      'プレイリストをクリア',
+    ),
+  );
 
   const menuItems = (item: PlaylistItem): MenuItem[] => [
-    { label: context.t('Play', 'Lire'), onSelect: () => playback.play(item) },
-    { label: context.t('Info', 'Infos'), onSelect: () => (infoItem = item) },
+    {
+      label: context.t('Play', 'Lire', 'Abspielen', 'Reproducir', '再生'),
+      onSelect: () => playback.play(item),
+    },
+    {
+      label: context.t('Info', 'Infos', 'Info', 'Información', '情報'),
+      onSelect: () => (infoItem = item),
+    },
     ...(item.kind === 'track' && window.tweakable?.showItemInFolder
       ? [
           {
-            label: context.t('Open folder', 'Ouvrir le dossier'),
+            label: context.t(
+              'Open folder',
+              'Ouvrir le dossier',
+              'Ordner öffnen',
+              'Abrir carpeta',
+              'フォルダーを開く',
+            ),
             onSelect: () => void openFolder(item),
           },
         ]
@@ -680,13 +744,22 @@
           ? context.t(
               `Remove the ${selectedIds.length} selected items`,
               `Retirer les ${selectedIds.length} éléments sélectionnés`,
+              `Die ${selectedIds.length} ausgewählten Elemente entfernen`,
+              `Quitar los ${selectedIds.length} elementos seleccionados`,
+              `選択した${selectedIds.length}個の項目を削除`,
             )
-          : context.t('Remove from the playlist', 'Retirer de la liste'),
+          : context.t(
+              'Remove from the playlist',
+              'Retirer de la liste',
+              'Aus der Wiedergabeliste entfernen',
+              'Quitar de la lista de reproducción',
+              'プレイリストから削除',
+            ),
       onSelect: () => void removeSelected(),
     },
     'separator',
     {
-      label: context.t('Clear the playlist', 'Vider la liste de lecture'),
+      label: clearLabel,
       danger: true,
       onSelect: () => (confirmClear = true),
     },
@@ -698,7 +771,13 @@
   bind:this={rootEl}
   class:dragging={zone.active}
   role="region"
-  aria-label={context.t('Playlist', 'Liste de lecture')}
+  aria-label={context.t(
+    'Playlist',
+    'Liste de lecture',
+    'Wiedergabeliste',
+    'Lista de reproducción',
+    'プレイリスト',
+  )}
   {...handlers}
   oncontextmenu={onBackgroundMenu}
 >
@@ -727,11 +806,11 @@
             aria-label={context.t(
               'Resize the Title and Artist columns',
               'Redimensionner les colonnes Titre et Artiste',
+              'Breite der Spalten „Titel“ und „Interpret“ ändern',
+              'Cambiar el tamaño de las columnas Título y Artista',
+              'タイトルとアーティストの列のサイズを変更',
             )}
-            title={context.t(
-              'Drag to resize, double-click to reset',
-              'Glissez pour redimensionner, double-cliquez pour rétablir',
-            )}
+            title={handleTip}
             onpointerdown={onSplitHandle}
             ondblclick={() => oncolumns?.({ titleShare: COLUMN_DEFAULTS.titleShare })}
           >
@@ -745,11 +824,14 @@
             class:dragging={draggingHandle === 'time'}
             role="separator"
             aria-orientation="vertical"
-            aria-label={context.t('Resize the Time column', 'Redimensionner la colonne Durée')}
-            title={context.t(
-              'Drag to resize, double-click to reset',
-              'Glissez pour redimensionner, double-cliquez pour rétablir',
+            aria-label={context.t(
+              'Resize the Time column',
+              'Redimensionner la colonne Durée',
+              'Breite der Zeitspalte ändern',
+              'Cambiar el tamaño de la columna de duración',
+              '時間の列のサイズを変更',
             )}
+            title={handleTip}
             onpointerdown={onTimeHandle}
             ondblclick={() => oncolumns?.({ timeW: COLUMN_DEFAULTS.timeW })}
           >
@@ -808,7 +890,13 @@
                 <span class="title">{item.title}</span>
                 <span class="artist"
                   >{item.kind === 'stream'
-                    ? context.t('Online stream', 'Flux en ligne')
+                    ? context.t(
+                        'Online stream',
+                        'Flux en ligne',
+                        'Online-Stream',
+                        'Emisora en línea',
+                        'オンラインストリーム',
+                      )
                     : item.artist}</span
                 >
                 <!-- A stream has no duration: an empty column, so the columns
@@ -825,12 +913,17 @@
           {context.t(
             'Drop audio files or folders here to add them to the playlist.',
             'Déposez des fichiers audio ou des dossiers ici pour les ajouter à la liste de lecture.',
+            'Lege Audiodateien oder Ordner hier ab, um sie zur Wiedergabeliste hinzuzufügen.',
+            'Suelta aquí archivos de audio o carpetas para añadirlos a la lista de reproducción.',
+            'オーディオファイルまたはフォルダーをここにドロップすると、プレイリストに追加されます。',
           )}
         </p>
       {/if}
 
       {#if adding}
-        <p class="status">{context.t('Adding…', 'Ajout…')}</p>
+        <p class="status">
+          {context.t('Adding…', 'Ajout…', 'Wird hinzugefügt…', 'Añadiendo…', '追加しています…')}
+        </p>
       {:else if message}
         <p class="status error">{message}</p>
       {/if}
@@ -841,7 +934,13 @@
        between rows says it. -->
   {#if zone.active && !playback.items.length}
     <div class="ui-drop-hint" aria-hidden="true">
-      {context.t('Drop to add to the playlist', 'Déposez pour ajouter à la liste')}
+      {context.t(
+        'Drop to add to the playlist',
+        'Déposez pour ajouter à la liste',
+        'Ablegen, um zur Wiedergabeliste hinzuzufügen',
+        'Suelta para añadir a la lista de reproducción',
+        'ドロップしてプレイリストに追加',
+      )}
     </div>
   {/if}
 </div>
@@ -869,15 +968,27 @@
     y={filesMenu.y}
     items={[
       {
-        label: context.t('Enqueue them', 'Les ajouter'),
+        label: context.t(
+          'Enqueue them',
+          'Les ajouter',
+          'Einreihen',
+          'Añadirlos a la cola',
+          'キューに追加',
+        ),
         onSelect: () => pickFiles('enqueue'),
       },
       {
-        label: context.t('Play them', 'Les lire'),
+        label: context.t('Play them', 'Les lire', 'Abspielen', 'Reproducirlos', '再生'),
         onSelect: () => pickFiles('play'),
       },
     ]}
-    label={context.t('Open files', 'Ouvrir des fichiers')}
+    label={context.t(
+      'Open files',
+      'Ouvrir des fichiers',
+      'Dateien öffnen',
+      'Abrir archivos',
+      'ファイルを開く',
+    )}
     onClose={() => (filesMenu = null)}
   />
 {/if}
@@ -900,12 +1011,15 @@
 
 {#if confirmClear}
   <ConfirmDialog
-    title={context.t('Clear the playlist', 'Vider la liste de lecture')}
+    title={clearLabel}
     message={context.t(
       'Remove every item from the playlist? Your files stay where they are.',
       'Retirer tous les éléments de la liste ? Vos fichiers restent où ils sont.',
+      'Alle Elemente aus der Wiedergabeliste entfernen? Deine Dateien bleiben, wo sie sind.',
+      '¿Quitar todos los elementos de la lista de reproducción? Tus archivos se quedan donde están.',
+      'プレイリストからすべての項目を削除しますか？ファイル自体はそのまま残ります。',
     )}
-    confirmLabel={context.t('Clear', 'Vider')}
+    confirmLabel={context.t('Clear', 'Vider', 'Leeren', 'Vaciar', 'クリア')}
     danger
     onconfirm={() => void clearAll()}
     onclose={() => (confirmClear = false)}

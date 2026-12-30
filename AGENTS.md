@@ -78,9 +78,7 @@ License header: the files that came with this app start with two comment lines, 
 
 INTERNATIONALIZATION
 
-English + French: every user-facing label is context.t('English', 'Français') - both languages, never a bare string. Client context: src/lib/common/context.svelte.ts (getAppContext()); server: src/lib/server/context.ts, same t(). The language is stored in the database (/api/settings/lang), seeded in +layout.server.ts; until the user picks one it follows the assistant's (TWEAKABLE_DEFAULT_LANG, defaultLang() in src/lib/server/settings/settingsService.ts)
-
-- keep that fallback. In French, write "application", never "appli".
+English, French, German, Spanish and Japanese: every user-facing label is context.t('English', 'Français', 'Deutsch', 'Español', '日本語') - one real translation per language, always in that order, never a bare string (German "du", Spanish "tú" in one neutral Spanish, Japanese the polite です / ます form, a short form on a button). A value is inline in each language's text (`${count}`), each language with its own logic (its own plural rule, never an English "s" for everyone); a value several texts would compute the same way (a list, a condition) is computed ONCE before the call as one variable all the texts use (`const days = { comma: names.join(', '), ja: names.join('、') }`, then `${days.comma}` / `${days.ja}`); a list, separator or quote follows its language (Japanese 、 with no space, 「」, full-width ：（）, no space next to Japanese), and every separator goes INSIDE the label, never around it in the code; a link in the middle of a sentence = a {name} slot rendered with labelParts() (src/lib/common/i18n.ts). A list of labels = items with en / fr / de / es / ja, shown with context.t(item.en, item.fr, item.de, item.es, item.ja). `npm run lint` (eslint.i18n-rules.mjs) reports a label that lacks a language. Client context: src/lib/common/context.svelte.ts (getAppContext()); server: src/lib/server/context.ts, same t(); both translate through src/lib/common/i18n.ts (LANGS). The language is stored in the database (/api/settings/lang), seeded in +layout.server.ts, sent to the backend as ?lang=; until the user picks one it follows the assistant's (TWEAKABLE_DEFAULT_LANG, defaultLang() in src/lib/server/settings/settingsService.ts) - keep that fallback. The page also reports it to the main process (window.tweakable.setLang, from +layout.svelte), which keeps it in app-prefs.json: the native strings electron/main.cjs draws (tray menu, application menu, recovery dialog) go through its own t(en, fr, de, es, ja) too. To add a language: its text in every label and label item, its code in LANGS, a field in the Label type and a parameter in translate() (i18n.ts), t in both Contexts, isAppLang and t in electron/main.cjs, `langs` in eslint.config.mjs. In French, write "application", never "appli".
 
 
 DATABASE
@@ -134,7 +132,7 @@ GLOBAL SHORTCUTS (KEYS THAT WORK FROM ANYWHERE)
 
 A global shortcut works even while another app has the focus. NEVER call Electron's globalShortcut.register() yourself: on Linux under Wayland such a key also reaches the app in front, or does not come at all. Use electron/global-shortcuts.cjs, already wired in electron/main.cjs as globalShortcuts:
 
-- To add one, call globalShortcuts.define({ id, label, key, run }) in electron/main.cjs, next to where globalShortcuts is created. id: stable, never shown. label: a function returning t('English', 'Français'), shown in Settings. key: the default key, in Electron's accelerator syntax ('Control+Alt+N'). run: optional, what it does in the main process.
+- To add one, call globalShortcuts.define({ id, label, key, run }) in electron/main.cjs, next to where globalShortcuts is created. id: stable, never shown. label: a function returning t('English', 'Français', 'Deutsch', 'Español', '日本語'), shown in Settings. key: the default key, in Electron's accelerator syntax ('Control+Alt+N'). run: optional, what it does in the main process.
 - A press also reaches the page: window.tweakable.shortcuts.onPressed((id) => ...) (it returns an unsubscribe function). A shortcut whose effect is in the page needs no run.
 - Every defined shortcut shows by itself in Settings > Shortcuts (src/lib/client/ShortcutsSettings.svelte), where the user changes, removes or resets its key. The section appears as soon as the app has one shortcut. The user's keys are kept in the app's preferences (prefs.shortcuts), not in the database.
 - On Linux under Wayland the DESKTOP can hold the keys (electron/desktop-shortcuts.cjs, over electron/dbus.cjs), but it asks the user in a window of its own. That window must never come out of the blue: it is only asked from Settings > Shortcuts ("Confirm with the system", or a changed key once the system holds keys). Until then a key is the app's own grab (status 'shared'). Do not add code that asks the desktop at launch.
@@ -148,7 +146,7 @@ TESTS
 
 - Add a unit test for new backend logic, and an e2e test for a new or changed screen.
 
-- You cannot run tests (no shell). On a developer's launch, the assistant's Settings > Malleability > "Run tests" runs the unit tests and hands you the failures; otherwise the user runs npm test and, once npx playwright install chromium is done, npm run test:e2e in a terminal. Never claim you ran them.
+- You do not run tests yourself (in the chat there is no shell; in a terminal, do not run them inside the sandbox either). On a developer's launch, the assistant's Settings > Malleability > "Run tests" runs the unit tests and hands you the failures; otherwise the user runs npm test and, once npx playwright install chromium is done, npm run test:e2e in a terminal. Never claim you ran them.
 
 
 CONVENTIONS

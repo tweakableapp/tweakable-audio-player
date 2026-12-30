@@ -455,6 +455,18 @@
    */
   const MAX_STREAM_TRIES = 4;
   const streamSrc = (itemId: number) => `/api/playlist/${itemId}/stream?try=${streamTry}`;
+  /**
+   * Said once none of a stream's addresses plays (or hls.js gives up on it).
+   */
+  const streamUnplayable = $derived(
+    context.t(
+      'This stream cannot be played (offline, or a wrong address?).',
+      'Ce flux ne peut pas être lu (hors ligne, ou adresse erronée ?).',
+      'Dieser Stream kann nicht abgespielt werden (offline oder falsche Adresse?).',
+      'Esta emisora no se puede reproducir (¿está fuera de línea o la dirección es incorrecta?).',
+      'このストリームは再生できません（オフラインか、アドレスが間違っている可能性があります）。',
+    ),
+  );
 
   function onError() {
     if (!audio || !track || !audio.getAttribute('src')) return; // stopped stream: not an error
@@ -473,11 +485,14 @@
       return;
     }
     errorMsg = track.live
-      ? context.t(
-          'This stream cannot be played (offline, or a wrong address?).',
-          'Ce flux ne peut pas être lu (hors ligne, ou adresse erronée ?).',
-        )
-      : context.t('This file cannot be played.', 'Ce fichier ne peut pas être lu.');
+      ? streamUnplayable
+      : context.t(
+          'This file cannot be played.',
+          'Ce fichier ne peut pas être lu.',
+          'Diese Datei kann nicht abgespielt werden.',
+          'Este archivo no se puede reproducir.',
+          'このファイルは再生できません。',
+        );
     starting = false;
   }
 
@@ -490,10 +505,7 @@
     stopped = true;
     position = 0;
     starting = false;
-    errorMsg = context.t(
-      'This stream cannot be played (offline, or a wrong address?).',
-      'Ce flux ne peut pas être lu (hors ligne, ou adresse erronée ?).',
-    );
+    errorMsg = streamUnplayable;
   }
 
   /**
@@ -582,7 +594,13 @@
     try {
       await playback.playStream(streamId);
     } catch {
-      errorMsg = context.t('The stream could not be played.', "Le flux n'a pas pu être lu.");
+      errorMsg = context.t(
+        'The stream could not be played.',
+        "Le flux n'a pas pu être lu.",
+        'Der Stream konnte nicht abgespielt werden.',
+        'No se pudo reproducir la emisora.',
+        'ストリームを再生できませんでした。',
+      );
     }
   }
 
@@ -595,10 +613,19 @@
         errorMsg = context.t(
           'No audio files in what was dropped.',
           'Aucun fichier audio dans ce qui a été déposé.',
+          'Unter den abgelegten Dateien sind keine Audiodateien.',
+          'No hay archivos de audio en lo que se soltó.',
+          'ドロップされたものにオーディオファイルがありません。',
         );
       }
     } catch {
-      errorMsg = context.t('The files could not be played.', "Les fichiers n'ont pas pu être lus.");
+      errorMsg = context.t(
+        'The files could not be played.',
+        "Les fichiers n'ont pas pu être lus.",
+        'Die Dateien konnten nicht abgespielt werden.',
+        'No se pudieron reproducir los archivos.',
+        'ファイルを再生できませんでした。',
+      );
     }
   }
 
@@ -732,7 +759,7 @@
   class:dragging={zone.active}
   class:no-art={!track?.artUrl}
   role="region"
-  aria-label={context.t('Player', 'Lecteur')}
+  aria-label={context.t('Player', 'Lecteur', 'Player', 'Reproductor', 'プレーヤー')}
   {...zone.handlers}
 >
   <audio
@@ -771,7 +798,10 @@
 
   {#if track?.artUrl}
     <button class="art zoomable" type="button" onclick={() => (coverOpen = true)}>
-      <img src={track.artUrl} alt={context.t('Album art', 'Pochette')} />
+      <img
+        src={track.artUrl}
+        alt={context.t('Album art', 'Pochette', 'Albumcover', 'Carátula', 'アルバムアート')}
+      />
     </button>
   {/if}
 
@@ -789,12 +819,20 @@
               {track.live
                 ? nowPlaying
                   ? track.title
-                  : context.t('Online stream', 'Flux en ligne')
+                  : context.t(
+                      'Online stream',
+                      'Flux en ligne',
+                      'Online-Stream',
+                      'Emisora en línea',
+                      'オンラインストリーム',
+                    )
                 : [track.artist, track.album].filter(Boolean).join(' - ')}
             {/if}
           </div>
         {:else}
-          <div class="title">{context.t('No track', 'Aucune piste')}</div>
+          <div class="title">
+            {context.t('No track', 'Aucune piste', 'Kein Titel', 'Ninguna pista', '曲なし')}
+          </div>
           <div class="sub">
             {#if errorMsg}
               <span class="error">{errorMsg}</span>
@@ -802,6 +840,9 @@
               {context.t(
                 'Double-click a playlist item, or drop audio files or a stream here to play them.',
                 'Double-cliquez sur un élément de la liste, ou déposez des fichiers audio ou un flux ici pour les lire.',
+                'Doppelklicke auf ein Element der Wiedergabeliste oder lege Audiodateien oder einen Stream hier ab, um sie abzuspielen.',
+                'Haz doble clic en un elemento de la lista o suelta aquí archivos de audio o una emisora para reproducirlos.',
+                '再生するには、プレイリストの項目をダブルクリックするか、オーディオファイルまたはストリームをここにドロップしてください。',
               )}
             {/if}
           </div>
@@ -833,7 +874,13 @@
         onchange={() => rememberPosition(true)}
         disabled={!track || !duration || track.live}
         style="--fill:{fill}%"
-        aria-label={context.t('Position in the track', 'Position dans la piste')}
+        aria-label={context.t(
+          'Position in the track',
+          'Position dans la piste',
+          'Position im Titel',
+          'Posición en la pista',
+          '再生位置',
+        )}
       />
       <span class="time">{track?.live ? '∞' : time(duration)}</span>
     </div>
@@ -843,7 +890,7 @@
         <button
           class="ui-ctl"
           type="button"
-          aria-label={context.t('Previous', 'Précédent')}
+          aria-label={context.t('Previous', 'Précédent', 'Vorheriger Titel', 'Anterior', '前へ')}
           disabled={!track}
           onclick={previous}
         >
@@ -852,7 +899,9 @@
         <button
           class="ui-ctl play"
           type="button"
-          aria-label={playback.playing ? context.t('Pause', 'Pause') : context.t('Play', 'Lecture')}
+          aria-label={playback.playing
+            ? context.t('Pause', 'Pause', 'Pausieren', 'Pausar', '一時停止')
+            : context.t('Play', 'Lecture', 'Abspielen', 'Reproducir', '再生')}
           disabled={!track}
           onclick={togglePlay}
         >
@@ -861,7 +910,7 @@
         <button
           class="ui-ctl"
           type="button"
-          aria-label={context.t('Stop', 'Arrêt')}
+          aria-label={context.t('Stop', 'Arrêt', 'Stoppen', 'Detener', '停止')}
           disabled={!track}
           onclick={stop}
         >
@@ -870,7 +919,7 @@
         <button
           class="ui-ctl"
           type="button"
-          aria-label={context.t('Next', 'Suivant')}
+          aria-label={context.t('Next', 'Suivant', 'Nächster Titel', 'Siguiente', '次へ')}
           disabled={!playback.hasNext}
           onclick={() => playback.next()}
         >
@@ -922,7 +971,13 @@
 
   {#if zone.active}
     <div class="ui-drop-hint" aria-hidden="true">
-      {context.t('Drop to play (replaces the playlist)', 'Déposez pour lire (remplace la liste)')}
+      {context.t(
+        'Drop to play (replaces the playlist)',
+        'Déposez pour lire (remplace la liste)',
+        'Ablegen, um abzuspielen (ersetzt die Wiedergabeliste)',
+        'Suelta para reproducir (reemplaza la lista de reproducción)',
+        'ドロップして再生（プレイリストを置き換え）',
+      )}
     </div>
   {/if}
 </div>

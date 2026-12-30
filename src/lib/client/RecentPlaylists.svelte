@@ -41,7 +41,16 @@
   const { x, y, playback, anchor, onClose }: Props = $props();
 
   const context = getAppContext();
-  const t = (en: string, fr: string) => context.t(en, fr);
+  const t = context.t.bind(context);
+  const heading = $derived(
+    t(
+      'Recent playlists',
+      'Listes récentes',
+      'Letzte Wiedergabelisten',
+      'Listas recientes',
+      '最近のプレイリスト',
+    ),
+  );
 
   let list: RecentPlaylist[] | null = $state(null);
   let error = $state('');
@@ -55,17 +64,55 @@
 
   /**
    * Where a recent playlist was left, in a few words: "Track 5 of 12 - 2:31",
-   * or "Finished - 12 tracks" once heard to its end.
+   * or "Finished - 12 tracks" once heard to its end ('' for a single track
+   * left at its start).
    */
   function whereLeft(recent: RecentPlaylist): string {
     const { track, count, time } = leftAt(recent);
     if (recent.finished) {
       return count > 1
-        ? t(`Finished - ${count} tracks`, `Terminée - ${count} pistes`)
-        : t('Finished', 'Terminée');
+        ? t(
+            `Finished - ${count} tracks`,
+            `Terminée - ${count} pistes`,
+            `Zu Ende gehört - ${count} Titel`,
+            `Terminada (${count} pistas)`,
+            `再生完了：${count}曲`,
+          )
+        : t('Finished', 'Terminée', 'Zu Ende gehört', 'Terminada', '再生完了');
     }
-    const at = count > 1 ? t(`Track ${track} of ${count}`, `Piste ${track} sur ${count}`) : '';
-    return [at, time].filter(Boolean).join(' - ');
+    if (count <= 1) return time;
+    return time
+      ? t(
+          `Track ${track} of ${count} - ${time}`,
+          `Piste ${track} sur ${count} - ${time}`,
+          `Titel ${track} von ${count} - ${time}`,
+          `Pista ${track} de ${count} (${time})`,
+          `${count}曲中${track}曲目（${time}）`,
+        )
+      : t(
+          `Track ${track} of ${count}`,
+          `Piste ${track} sur ${count}`,
+          `Titel ${track} von ${count}`,
+          `Pista ${track} de ${count}`,
+          `${count}曲中${track}曲目`,
+        );
+  }
+
+  /**
+   * A row's detail line: where it was left, then when ("Track 5 of 12 - 2:31 ·
+   * 5 minutes ago").
+   */
+  function detail(recent: RecentPlaylist): string {
+    const where = whereLeft(recent);
+    const when = ago(recent.savedAt);
+    if (!where) return when;
+    return t(
+      `${where} · ${when}`,
+      `${where} · ${when}`,
+      `${where} · ${when}`,
+      `${where} · ${when}`,
+      `${where}・${when}`,
+    );
   }
 
   /**
@@ -74,7 +121,8 @@
   function ago(ms: number): string {
     const rtf = new Intl.RelativeTimeFormat(context.getCurrentLang(), { numeric: 'auto' });
     const minutes = Math.round((ms - Date.now()) / 60_000);
-    if (Math.abs(minutes) < 1) return t('just now', "à l'instant");
+    if (Math.abs(minutes) < 1)
+      return t('just now', "à l'instant", 'gerade eben', 'ahora mismo', 'たった今');
     if (Math.abs(minutes) < 60) return rtf.format(minutes, 'minute');
     const hours = Math.round(minutes / 60);
     if (Math.abs(hours) < 24) return rtf.format(hours, 'hour');
@@ -123,6 +171,9 @@
       error = t(
         'The recent playlists could not be read.',
         "Les listes récentes n'ont pas pu être lues.",
+        'Die letzten Wiedergabelisten konnten nicht gelesen werden.',
+        'No se pudieron leer las listas recientes.',
+        '最近のプレイリストを読み取れませんでした。',
       );
     }
     await place();
@@ -144,7 +195,13 @@
       error =
         err instanceof Error && err.message
           ? err.message
-          : t('It could not be continued.', "Elle n'a pas pu être reprise.");
+          : t(
+              'It could not be continued.',
+              "Elle n'a pas pu être reprise.",
+              'Sie konnte nicht fortgesetzt werden.',
+              'No se pudo continuar.',
+              '続きから再生できませんでした。',
+            );
       await place();
     } finally {
       busy = false;
@@ -161,7 +218,13 @@
       list = (list ?? []).filter((r) => r.id !== recent.id);
       await place();
     } catch {
-      error = t('It could not be removed.', "Elle n'a pas pu être retirée.");
+      error = t(
+        'It could not be removed.',
+        "Elle n'a pas pu être retirée.",
+        'Sie konnte nicht entfernt werden.',
+        'No se pudo quitar.',
+        '削除できませんでした。',
+      );
     }
   }
 
@@ -187,20 +250,25 @@
   class="menu"
   role="dialog"
   tabindex="-1"
-  aria-label={t('Recent playlists', 'Listes récentes')}
+  aria-label={heading}
   style="left: {left}px; top: {top}px"
   bind:this={menuEl}
   onkeydown={onKey}
   oncontextmenu={(e) => e.preventDefault()}
 >
-  <h3 class="head">{t('Recent playlists', 'Listes récentes')}</h3>
+  <h3 class="head">{heading}</h3>
   {#if list === null}
-    <p class="note">{t('Loading…', 'Chargement…')}</p>
+    <p class="note">
+      {t('Loading…', 'Chargement…', 'Wird geladen…', 'Cargando…', '読み込んでいます…')}
+    </p>
   {:else if !list.length && !error}
     <p class="note">
       {t(
         'None yet. A playlist you played shows up here once it is replaced, so you can continue it later.',
         'Aucune pour le moment. Une liste que vous avez écoutée apparaît ici quand elle est remplacée, pour la reprendre plus tard.',
+        'Noch keine. Eine Wiedergabeliste, die du abgespielt hast, erscheint hier, sobald sie ersetzt wird, damit du sie später fortsetzen kannst.',
+        'Aún no hay ninguna. Una lista que reprodujiste aparece aquí cuando se reemplaza, para que puedas continuarla más tarde.',
+        'まだありません。再生したプレイリストは、置き換えられるとここに表示され、後で続きから再生できます。',
       )}
     </p>
   {:else}
@@ -212,20 +280,42 @@
             type="button"
             disabled={busy}
             title={recent.finished
-              ? t('Play it again from the start', 'La réécouter depuis le début')
-              : t(`Continue at: ${recent.current}`, `Reprendre à : ${recent.current}`)}
+              ? t(
+                  'Play it again from the start',
+                  'La réécouter depuis le début',
+                  'Noch einmal von vorne abspielen',
+                  'Volver a reproducirla desde el principio',
+                  '最初から再生',
+                )
+              : t(
+                  `Continue at: ${recent.current}`,
+                  `Reprendre à : ${recent.current}`,
+                  `Fortsetzen bei: ${recent.current}`,
+                  `Continuar en: ${recent.current}`,
+                  `続きから再生：${recent.current}`,
+                )}
             onclick={() => void continueIt(recent)}
           >
             <span class="label">{recent.label}</span>
-            <span class="detail">
-              {[whereLeft(recent), ago(recent.savedAt)].filter(Boolean).join(' · ')}
-            </span>
+            <span class="detail">{detail(recent)}</span>
           </button>
           <button
             class="ui-icon-btn forget"
             type="button"
-            title={t('Remove from the list', 'Retirer de la liste')}
-            aria-label={t(`Remove ${recent.label}`, `Retirer ${recent.label}`)}
+            title={t(
+              'Remove from the list',
+              'Retirer de la liste',
+              'Aus der Liste entfernen',
+              'Quitar de la lista',
+              'リストから削除',
+            )}
+            aria-label={t(
+              `Remove ${recent.label}`,
+              `Retirer ${recent.label}`,
+              `${recent.label} entfernen`,
+              `Quitar ${recent.label}`,
+              `「${recent.label}」を削除`,
+            )}
             onclick={() => void forget(recent)}
           >
             <Icon name="close" size={14} />

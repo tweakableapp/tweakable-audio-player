@@ -84,12 +84,27 @@
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        return data?.message ?? context.t('Something went wrong.', 'Une erreur est survenue.');
+        return (
+          data?.message ??
+          context.t(
+            'Something went wrong.',
+            'Une erreur est survenue.',
+            'Etwas ist schiefgelaufen.',
+            'Algo salió mal.',
+            '問題が発生しました。',
+          )
+        );
       }
       streams = data as StreamEntry[];
       return null;
     } catch {
-      return context.t('The app is not responding.', "L'application ne répond pas.");
+      return context.t(
+        'The app is not responding.',
+        "L'application ne répond pas.",
+        'Die App reagiert nicht.',
+        'La app no responde.',
+        'アプリが応答していません。',
+      );
     }
   }
 
@@ -237,7 +252,13 @@
     try {
       image = await shrinkImage(file);
     } catch {
-      message = context.t('This file is not an image.', "Ce fichier n'est pas une image.");
+      message = context.t(
+        'This file is not an image.',
+        "Ce fichier n'est pas une image.",
+        'Diese Datei ist kein Bild.',
+        'Este archivo no es una imagen.',
+        'このファイルは画像ではありません。',
+      );
       return;
     }
     message = (await send('PUT', `/api/streams/${entry.id}/image`, image)) ?? '';
@@ -258,7 +279,13 @@
       message = '';
       await playback.playStream(entry.id);
     } catch {
-      message = context.t('The stream could not be played.', "Le flux n'a pas pu être lu.");
+      message = context.t(
+        'The stream could not be played.',
+        "Le flux n'a pas pu être lu.",
+        'Der Stream konnte nicht abgespielt werden.',
+        'No se pudo reproducir la emisora.',
+        'ストリームを再生できませんでした。',
+      );
     }
   }
 
@@ -270,6 +297,9 @@
       message = context.t(
         'The stream could not be added to the playlist.',
         "Le flux n'a pas pu être ajouté à la liste de lecture.",
+        'Der Stream konnte nicht zur Wiedergabeliste hinzugefügt werden.',
+        'No se pudo añadir la emisora a la lista de reproducción.',
+        'ストリームをプレイリストに追加できませんでした。',
       );
     }
   }
@@ -297,6 +327,9 @@
       message = context.t(
         'The site could not be opened in the browser.',
         "Le site n'a pas pu être ouvert dans le navigateur.",
+        'Die Website konnte nicht im Browser geöffnet werden.',
+        'No se pudo abrir el sitio en el navegador.',
+        'ブラウザーでサイトを開けませんでした。',
       );
     }
   }
@@ -314,10 +347,22 @@
     menu = {
       x: r.left,
       y: r.bottom + 4,
-      label: context.t('Add to the streams', 'Ajouter aux flux'),
+      label: context.t(
+        'Add to the streams',
+        'Ajouter aux flux',
+        'Zu den Streams hinzufügen',
+        'Añadir a las emisoras',
+        'ストリームに追加',
+      ),
       items: [
-        { label: context.t('Stream…', 'Flux…'), onSelect: () => (dialog = { stream: null }) },
-        { label: context.t('Separator', 'Séparateur'), onSelect: () => void addSeparator() },
+        {
+          label: context.t('Stream…', 'Flux…', 'Stream…', 'Emisora…', 'ストリーム…'),
+          onSelect: () => (dialog = { stream: null }),
+        },
+        {
+          label: context.t('Separator', 'Séparateur', 'Trennlinie', 'Separador', '区切り'),
+          onSelect: () => void addSeparator(),
+        },
       ],
     };
   }
@@ -326,50 +371,83 @@
     e.preventDefault();
     selectedId = entry.id;
     const del = {
-      label: context.t('Delete', 'Supprimer'),
+      label: context.t('Delete', 'Supprimer', 'Löschen', 'Eliminar', '削除'),
       danger: true,
       onSelect: () => askRemove(entry),
     };
     menu = {
       x: e.clientX,
       y: e.clientY,
-      label: entry.kind === 'stream' ? entry.name : context.t('Separator', 'Séparateur'),
+      label:
+        entry.kind === 'stream'
+          ? entry.name
+          : context.t('Separator', 'Séparateur', 'Trennlinie', 'Separador', '区切り'),
       items:
         entry.kind === 'separator'
           ? [del]
           : [
-              { label: context.t('Play', 'Lire'), onSelect: () => void play(entry) },
               {
-                label: context.t('Add to the playlist', 'Ajouter à la liste de lecture'),
+                label: context.t('Play', 'Lire', 'Abspielen', 'Reproducir', '再生'),
+                onSelect: () => void play(entry),
+              },
+              {
+                label: context.t(
+                  'Add to the playlist',
+                  'Ajouter à la liste de lecture',
+                  'Zur Wiedergabeliste hinzufügen',
+                  'Añadir a la lista de reproducción',
+                  'プレイリストに追加',
+                ),
                 onSelect: () => void addToPlaylist(entry),
               },
               ...(entry.site && window.tweakable?.openUrl
                 ? [
                     {
-                      label: context.t('Go to site', 'Aller sur le site'),
+                      label: context.t(
+                        'Go to site',
+                        'Aller sur le site',
+                        'Website öffnen',
+                        'Ir al sitio',
+                        'サイトを開く',
+                      ),
                       onSelect: () => void goToSite(entry),
                     },
                   ]
                 : []),
               'separator',
               {
-                label: context.t('Edit…', 'Modifier…'),
+                label: context.t('Edit…', 'Modifier…', 'Bearbeiten…', 'Editar…', '編集…'),
                 onSelect: () => (dialog = { stream: entry }),
               },
               {
-                label: context.t('Set image…', "Définir l'image…"),
+                label: context.t(
+                  'Set image…',
+                  "Définir l'image…",
+                  'Bild festlegen…',
+                  'Elegir imagen…',
+                  '画像を設定…',
+                ),
                 onSelect: () => chooseImage(entry),
               },
               ...(entry.imageVersion
                 ? [
                     {
-                      label: context.t('Remove image', "Retirer l'image"),
+                      label: context.t(
+                        'Remove image',
+                        "Retirer l'image",
+                        'Bild entfernen',
+                        'Quitar imagen',
+                        '画像を削除',
+                      ),
                       onSelect: () => void removeImage(entry),
                     },
                   ]
                 : []),
               'separator',
-              { ...del, label: context.t('Delete…', 'Supprimer…') },
+              {
+                ...del,
+                label: context.t('Delete…', 'Supprimer…', 'Löschen…', 'Eliminar…', '削除…'),
+              },
             ],
     };
   }
@@ -380,7 +458,7 @@
 <div
   class="streams"
   role="region"
-  aria-label={context.t('Streams', 'Flux')}
+  aria-label={context.t('Streams', 'Flux', 'Streams', 'Emisoras', 'ストリーム')}
   ondragover={onDragOver}
   ondragleave={onDragLeave}
   ondrop={(e) => void onDrop(e)}
@@ -403,7 +481,7 @@
               ondragend={endDrag}
               data-id={entry.id}
               aria-current={selectedId === entry.id}
-              aria-label={context.t('Separator', 'Séparateur')}
+              aria-label={context.t('Separator', 'Séparateur', 'Trennlinie', 'Separador', '区切り')}
               onclick={() => (selectedId = entry.id)}
               onkeydown={(e) => onRowKey(e, entry)}
               oncontextmenu={(e) => openRowMenu(e, entry)}
@@ -435,6 +513,9 @@
       {context.t(
         'No streams yet. Click + to add one.',
         'Aucun flux pour le moment. Cliquez sur + pour en ajouter un.',
+        'Noch keine Streams. Klicke auf +, um einen hinzuzufügen.',
+        'Aún no hay emisoras. Haz clic en + para añadir una.',
+        'ストリームはまだありません。+をクリックして追加してください。',
       )}
     </p>
   {/if}
@@ -472,12 +553,21 @@
 {#if confirmDelete}
   {@const entry = confirmDelete}
   <ConfirmDialog
-    title={context.t('Delete the stream', 'Supprimer le flux')}
+    title={context.t(
+      'Delete the stream',
+      'Supprimer le flux',
+      'Stream löschen',
+      'Eliminar la emisora',
+      'ストリームを削除',
+    )}
     message={context.t(
       `Delete "${entry.name}" from the streams? This cannot be undone.`,
       `Supprimer « ${entry.name} » des flux ? Cette action est irréversible.`,
+      `„${entry.name}“ aus den Streams löschen? Das kann nicht rückgängig gemacht werden.`,
+      `¿Eliminar “${entry.name}” de las emisoras? No se puede deshacer.`,
+      `ストリームから「${entry.name}」を削除しますか？この操作は元に戻せません。`,
     )}
-    confirmLabel={context.t('Delete', 'Supprimer')}
+    confirmLabel={context.t('Delete', 'Supprimer', 'Löschen', 'Eliminar', '削除')}
     danger
     onconfirm={() => void remove(entry)}
     onclose={() => (confirmDelete = null)}

@@ -12,7 +12,7 @@ asking the Tweakable Assistant.
   `.m3u` links with fallback mirrors, HLS streams, the in-stream "Artist - Title" shown).
 - **Stream recording** to a file, with a "Continue recording?" check every 30 minutes.
 - Global media shortcuts, "Open with" for audio and playlist files, a tray icon, light and dark
-  themes with an optional aurora effect, English and French.
+  themes with an optional aurora effect, in English, French, German, Spanish and Japanese.
 
 A paid app: a 14-day trial, then Tweakable Pro.
 

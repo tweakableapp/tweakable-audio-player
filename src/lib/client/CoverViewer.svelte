@@ -40,7 +40,7 @@
   class="scrim"
   role="dialog"
   aria-modal="true"
-  aria-label={context.t('Album art', 'Pochette')}
+  aria-label={context.t('Album art', 'Pochette', 'Albumcover', 'Carátula', 'アルバムアート')}
   tabindex="-1"
   onclick={onclose}
 >

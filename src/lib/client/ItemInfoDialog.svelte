@@ -51,15 +51,22 @@
   }
 
   async function load() {
+    const noInfo = context.t(
+      'No info available.',
+      'Aucune info disponible.',
+      'Keine Infos verfügbar.',
+      'No hay información disponible.',
+      '情報がありません。',
+    );
     try {
       const res = await fetch(url('info'));
       if (!res.ok) {
-        error = await failure(res, context.t('No info available.', 'Aucune info disponible.'));
+        error = await failure(res, noInfo);
         return;
       }
       info = (await res.json()) as ItemInfo;
     } catch {
-      error = context.t('No info available.', 'Aucune info disponible.');
+      error = noInfo;
     }
   }
   void load();
@@ -74,6 +81,9 @@
       error = context.t(
         'The site could not be opened in the browser.',
         "Le site n'a pas pu être ouvert dans le navigateur.",
+        'Die Website konnte nicht im Browser geöffnet werden.',
+        'No se pudo abrir el sitio en el navegador.',
+        'ブラウザーでサイトを開けませんでした。',
       );
     }
   }
@@ -94,19 +104,23 @@
     confirming = false;
     removing = true;
     error = '';
+    const notRemoved = context.t(
+      'The tags could not be removed.',
+      "Les tags n'ont pas pu être retirés.",
+      'Die Tags konnten nicht entfernt werden.',
+      'No se pudieron quitar las etiquetas.',
+      'タグを削除できませんでした。',
+    );
     try {
       const res = await fetch(url('id3'), { method: 'DELETE' });
       if (!res.ok) {
-        error = await failure(
-          res,
-          context.t('The tags could not be removed.', "Les tags n'ont pas pu être retirés."),
-        );
+        error = await failure(res, notRemoved);
         return;
       }
       playback.items = (await res.json()) as PlaylistItem[];
       await load();
     } catch {
-      error = context.t('The tags could not be removed.', "Les tags n'ont pas pu être retirés.");
+      error = notRemoved;
     } finally {
       removing = false;
     }
@@ -132,7 +146,15 @@
     </dl>
 
     {#each info.tags as group (group.type)}
-      <h3>{context.t('Tags', 'Tags')} - {group.type}</h3>
+      <h3>
+        {context.t(
+          `Tags - ${group.type}`,
+          `Tags - ${group.type}`,
+          `Tags - ${group.type}`,
+          `Etiquetas - ${group.type}`,
+          `タグ（${group.type}）`,
+        )}
+      </h3>
       <dl class="rows">
         {#each group.rows as row, i (i)}
           <dt>{row.label}</dt>
@@ -141,11 +163,21 @@
       </dl>
     {:else}
       {#if item.kind === 'track'}
-        <p class="note">{context.t('No tags in this file.', 'Aucun tag dans ce fichier.')}</p>
+        <p class="note">
+          {context.t(
+            'No tags in this file.',
+            'Aucun tag dans ce fichier.',
+            'Keine Tags in dieser Datei.',
+            'Este archivo no tiene etiquetas.',
+            'このファイルにはタグがありません。',
+          )}
+        </p>
       {/if}
     {/each}
   {:else if !error}
-    <p class="note">{context.t('Loading…', 'Chargement…')}</p>
+    <p class="note">
+      {context.t('Loading…', 'Chargement…', 'Wird geladen…', 'Cargando…', '読み込んでいます…')}
+    </p>
   {/if}
 
   {#if error}
@@ -157,6 +189,9 @@
       {context.t(
         'Remove the ID3 tags from this file? The file is rewritten without them: this cannot be undone.',
         'Retirer les tags ID3 de ce fichier ? Le fichier est réécrit sans eux : cette action est irréversible.',
+        'Die ID3-Tags aus dieser Datei entfernen? Die Datei wird ohne sie neu geschrieben: Das kann nicht rückgängig gemacht werden.',
+        '¿Quitar las etiquetas ID3 de este archivo? El archivo se reescribe sin ellas: no se puede deshacer.',
+        'このファイルからID3タグを削除しますか？ファイルはタグなしで書き直されるため、この操作は元に戻せません。',
       )}
     </p>
   {/if}
@@ -165,10 +200,10 @@
     <div class="ui-actions" bind:this={actions}>
       {#if confirming}
         <button class="ui-btn" type="button" onclick={() => (confirming = false)}>
-          {context.t('Cancel', 'Annuler')}
+          {context.t('Cancel', 'Annuler', 'Abbrechen', 'Cancelar', 'キャンセル')}
         </button>
         <button class="ui-btn danger-solid" type="button" onclick={() => void removeId3()}>
-          {context.t('Remove', 'Retirer')}
+          {context.t('Remove', 'Retirer', 'Entfernen', 'Quitar', '削除')}
         </button>
       {:else}
         <button
@@ -178,8 +213,14 @@
           onclick={() => void askToRemoveId3()}
         >
           {removing
-            ? context.t('Removing…', 'Retrait…')
-            : context.t('Remove ID3 tags', 'Retirer les tags ID3')}
+            ? context.t('Removing…', 'Retrait…', 'Wird entfernt…', 'Quitando…', '削除しています…')
+            : context.t(
+                'Remove ID3 tags',
+                'Retirer les tags ID3',
+                'ID3-Tags entfernen',
+                'Quitar las etiquetas ID3',
+                'ID3タグを削除',
+              )}
         </button>
       {/if}
     </div>

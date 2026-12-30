@@ -8,10 +8,10 @@
 <script lang="ts">
   //============================================================================
   // PlayState.svelte - the Player's state, on the right of the title: "Playing"
-  // (with small animated level bars), "Paused", "Loading..." (a shimmer
+  // (with small animated level bars), "Paused", "Loading…" (a shimmer
   // sweeping across the word) or "Stopped". The Player decides which (see
   // `playState` there): "Playing" only once sound really comes out,
-  // "Loading..." while a track starts or a stream connects / buffers.
+  // "Loading…" while a track starts or a stream connects / buffers.
   //============================================================================
 
   import { getAppContext } from '$lib/common/context.svelte';
@@ -23,20 +23,18 @@
 {#if state === 'playing'}
   <span class="state">
     <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-    {context.t('Playing', 'Lecture')}
+    {context.t('Playing', 'Lecture', 'Wiedergabe', 'Reproduciendo', '再生中')}
   </span>
 {:else if state === 'paused'}
-  <span class="state">{context.t('Paused', 'En pause')}</span>
+  <span class="state">{context.t('Paused', 'En pause', 'Pausiert', 'En pausa', '一時停止中')}</span>
 {:else if state === 'loading'}
   <span class="state loading">
-    <span class="wave" aria-label={context.t('Loading', 'Chargement')}
-      >{#each [...context.t('Loading', 'Chargement'), '.', '.', '.'] as ch, i (i)}<i
-          aria-hidden="true">{ch}</i
-        >{/each}</span
-    >
+    <span class="wave">
+      {context.t('Loading…', 'Chargement…', 'Lädt…', 'Cargando…', '読み込み中…')}
+    </span>
   </span>
 {:else}
-  <span class="state">{context.t('Stopped', 'Arrêté')}</span>
+  <span class="state">{context.t('Stopped', 'Arrêté', 'Gestoppt', 'Detenido', '停止中')}</span>
 {/if}
 
 <style>
@@ -108,10 +106,6 @@
     background-clip: text;
     color: transparent;
     animation: shimmer 2s linear infinite;
-  }
-  .wave i {
-    font-style: inherit;
-    white-space: pre;
   }
   @keyframes shimmer {
     from {

@@ -14,6 +14,16 @@ import type { RequestHandler } from './$types';
 export const GET: RequestHandler = async ({ url, params }) => {
   const context = ContextServer.createBasic(url.searchParams.get('lang') ?? 'en');
   const info = await getItemInfo(context, Number(params.id));
-  if (!info) throw error(404, 'Unknown item');
+  if (!info)
+    throw error(
+      404,
+      context.t(
+        'Unknown item',
+        'Élément inconnu',
+        'Unbekanntes Element',
+        'Elemento desconocido',
+        '項目が見つかりません',
+      ),
+    );
   return json(info);
 };

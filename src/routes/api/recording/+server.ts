@@ -63,6 +63,9 @@ export const POST: RequestHandler = async ({ url, request }) => {
       context.t(
         'This stream is no longer in the playlist.',
         "Ce flux n'est plus dans la liste de lecture.",
+        'Dieser Stream ist nicht mehr in der Wiedergabeliste.',
+        'Esta emisora ya no está en la lista de reproducción.',
+        'このストリームはもうプレイリストにありません。',
       ),
     );
   }
@@ -74,6 +77,9 @@ export const POST: RequestHandler = async ({ url, request }) => {
         context.t(
           'This stream has no address to record.',
           "Ce flux n'a pas d'adresse à enregistrer.",
+          'Dieser Stream hat keine Adresse zum Aufnehmen.',
+          'Esta emisora no tiene ninguna dirección que grabar.',
+          'このストリームには録音するアドレスがありません。',
         ),
       );
     }

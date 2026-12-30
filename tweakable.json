@@ -3,12 +3,12 @@
   "targetKit": {
     "slug": "tweakable-desktop",
     "majorVersion": "1",
-    "minVersion": "1.7"
+    "minVersion": "1.9"
   },
   "name": "Tweakable Audio Player",
   "shortName": "Audio Player",
   "description": "Music player",
-  "version": "2.28.13",
+  "version": "2.29.5",
   "icon": "assets/taskbar-icon.png",
   "dataDump": {
     "skipTables": ["playlist_items", "recent_playlists", "recent_playlist_items"]

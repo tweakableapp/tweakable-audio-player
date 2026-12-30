@@ -14,6 +14,7 @@ import path from 'node:path';
 import { runInTransaction } from '../dbUtils';
 import { getSetting, upsertSetting } from './settingsRepository';
 import type { ContextServer } from '../context';
+import { LANGS, type Lang, normalizeLang } from '../../common/i18n';
 import {
   DEFAULT_REPLAYGAIN,
   sanitizeReplayGainSettings,
@@ -98,41 +99,49 @@ export async function getLayout(context: ContextServer): Promise<Layout | null> 
 export async function saveLayout(context: ContextServer, layout: unknown): Promise<void> {
   const clean = sanitizeLayout(layout);
   if (!clean) {
-    throw new Error(context.t('Invalid layout.', 'Disposition invalide.'));
+    throw new Error(
+      context.t(
+        'Invalid layout.',
+        'Disposition invalide.',
+        'Ungültiges Layout.',
+        'Disposición no válida.',
+        '無効なレイアウトです。',
+      ),
+    );
   }
   await runInTransaction(context, async (ctx) =>
     upsertSetting(ctx, LAYOUT_KEY, JSON.stringify({ ...(await getLayout(ctx)), ...clean })),
   );
 }
 
-// The app's OWN interface language (en | fr), persisted in the app's database.
-// Seeded on the server (+layout.server.ts) so the first render is already in
-// the right language, and switched live from Settings > Language.
+// The app's OWN interface language (en | fr | de | es | ja), persisted in the
+// app's database. Seeded on the server (+layout.server.ts) so the first render
+// is already in the right language, and switched live from Settings > Language.
 
 /**
  * The language the app starts in while none is saved: the one the Core passes
  * (its assistant's language, TWEAKABLE_DEFAULT_LANG), else English - also when
  * the app runs without a Core.
  */
-export function defaultLang(): 'en' | 'fr' {
-  return process.env.TWEAKABLE_DEFAULT_LANG === 'fr' ? 'fr' : 'en';
+export function defaultLang(): Lang {
+  return normalizeLang(process.env.TWEAKABLE_DEFAULT_LANG);
 }
 
 /**
  * The interface language: the one saved in Settings > Language, else
  * defaultLang().
  */
-export async function getLang(context: ContextServer): Promise<'en' | 'fr'> {
+export async function getLang(context: ContextServer): Promise<Lang> {
   const saved = await getSetting(context, LANG_KEY);
-  return saved === 'fr' || saved === 'en' ? saved : defaultLang();
+  return saved !== null && LANGS.includes(saved) ? saved : defaultLang();
 }
 
 /**
  * Persist the interface language (coerced to a supported value) in one
  * transaction.
  */
-export async function saveLang(context: ContextServer, lang: unknown): Promise<'en' | 'fr'> {
-  const clean = lang === 'fr' ? 'fr' : 'en';
+export async function saveLang(context: ContextServer, lang: unknown): Promise<Lang> {
+  const clean = normalizeLang(lang);
   await runInTransaction(context, (ctx) => upsertSetting(ctx, LANG_KEY, clean));
   return clean;
 }
@@ -216,6 +225,9 @@ export async function saveRecordingFolder(
       context.t(
         'The recording folder must be a full path (e.g. /home/me/Music/Recordings).',
         "Le dossier d'enregistrement doit être un chemin complet (p. ex. /home/moi/Musique/Enregistrements).",
+        'Der Aufnahmeordner muss ein vollständiger Pfad sein (z. B. /home/me/Music/Recordings).',
+        'La carpeta de grabaciones debe ser una ruta completa (p. ej., /home/me/Music/Recordings).',
+        '録音フォルダーはフルパスで指定してください（例：/home/me/Music/Recordings）。',
       ),
     );
   }
@@ -328,7 +340,15 @@ export async function getVolume(context: ContextServer): Promise<Volume> {
 export async function saveVolume(context: ContextServer, volume: unknown): Promise<Volume> {
   const clean = sanitizeVolume(volume);
   if (!clean) {
-    throw new Error(context.t('Invalid volume.', 'Volume invalide.'));
+    throw new Error(
+      context.t(
+        'Invalid volume.',
+        'Volume invalide.',
+        'Ungültige Lautstärke.',
+        'Volumen no válido.',
+        '無効な音量です。',
+      ),
+    );
   }
   await runInTransaction(context, (ctx) => upsertSetting(ctx, VOLUME_KEY, JSON.stringify(clean)));
   return clean;

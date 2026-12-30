@@ -49,12 +49,24 @@ function cleanStream(
   const name = typeof body?.name === 'string' ? body.name.trim() : '';
   const url = typeof body?.url === 'string' ? body.url.trim() : '';
   const site = typeof body?.site === 'string' ? body.site.trim() : '';
-  if (!name) throw new Error(context.t('The name is missing.', 'Le nom est manquant.'));
+  if (!name)
+    throw new Error(
+      context.t(
+        'The name is missing.',
+        'Le nom est manquant.',
+        'Der Name fehlt.',
+        'Falta el nombre.',
+        '名前が入力されていません。',
+      ),
+    );
   if (!isStreamUrl(url)) {
     throw new Error(
       context.t(
         'The URL must be a web address (http:// or https://).',
         "L'URL doit être une adresse web (http:// ou https://).",
+        'Die URL muss eine Webadresse sein (http:// oder https://).',
+        'La URL debe ser una dirección web (http:// o https://).',
+        'URLはWebアドレス（http://またはhttps://）にしてください。',
       ),
     );
   }
@@ -63,6 +75,9 @@ function cleanStream(
       context.t(
         'The site must be a web address (http:// or https://).',
         'Le site doit être une adresse web (http:// ou https://).',
+        'Die Website muss eine Webadresse sein (http:// oder https://).',
+        'El sitio debe ser una dirección web (http:// o https://).',
+        'サイトはWebアドレス（http://またはhttps://）にしてください。',
       ),
     );
   }
@@ -138,11 +153,25 @@ export async function setImage(
 ): Promise<StreamEntry[]> {
   if (!IMAGE_TYPES.includes(type)) {
     throw new Error(
-      context.t('This is not a supported image.', "Ce n'est pas une image prise en charge."),
+      context.t(
+        'This is not a supported image.',
+        "Ce n'est pas une image prise en charge.",
+        'Das ist kein unterstütztes Bild.',
+        'No es una imagen compatible.',
+        'サポートされていない画像です。',
+      ),
     );
   }
   if (!data.length || data.length > MAX_IMAGE_BYTES) {
-    throw new Error(context.t('The image is too large.', "L'image est trop grande."));
+    throw new Error(
+      context.t(
+        'The image is too large.',
+        "L'image est trop grande.",
+        'Das Bild ist zu groß.',
+        'La imagen es demasiado grande.',
+        '画像が大きすぎます。',
+      ),
+    );
   }
   await runInTransaction(context, (ctx) => setStreamImage(ctx, id, { data, type }));
   return listStreams(context);
@@ -174,6 +203,9 @@ export async function reorderStreams(context: ContextServer, ids: unknown): Prom
         context.t(
           'The streams changed meanwhile: try again.',
           'Les flux ont changé entre-temps : réessayez.',
+          'Die Streams haben sich inzwischen geändert: Versuche es erneut.',
+          'Las emisoras cambiaron mientras tanto: vuelve a intentarlo.',
+          'その間にストリームが変更されました：もう一度試してください。',
         ),
       );
     }

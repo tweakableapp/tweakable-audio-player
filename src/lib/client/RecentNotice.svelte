@@ -23,7 +23,8 @@
   const { playback }: { playback: Playback } = $props();
 
   const context = getAppContext();
-  const t = (en: string, fr: string) => context.t(en, fr);
+  const t = context.t.bind(context);
+  const closeLabel = $derived(t('Close', 'Fermer', 'Schließen', 'Cerrar', '閉じる'));
 
   let error = $state('');
 
@@ -32,13 +33,29 @@
    */
   function whereYouWere(offer: RecentPlaylist): string {
     const { track: i, count: n, time } = leftAt(offer);
-    if (n === 1) return t(`You were ${time} in.`, `Vous en étiez à ${time}.`);
+    if (n === 1)
+      return t(
+        `You were ${time} in.`,
+        `Vous en étiez à ${time}.`,
+        `Du warst bei ${time}.`,
+        `Te quedaste en ${time}.`,
+        `${time}まで再生していました。`,
+      );
     return time
       ? t(
           `You were at track ${i} of ${n}, ${time} in.`,
           `Vous en étiez à la piste ${i} sur ${n}, à ${time}.`,
+          `Du warst bei Titel ${i} von ${n}, bei ${time}.`,
+          `Te quedaste en la pista ${i} de ${n}, en ${time}.`,
+          `${n}曲中${i}曲目の${time}まで再生していました。`,
         )
-      : t(`You were at track ${i} of ${n}.`, `Vous en étiez à la piste ${i} sur ${n}.`);
+      : t(
+          `You were at track ${i} of ${n}.`,
+          `Vous en étiez à la piste ${i} sur ${n}.`,
+          `Du warst bei Titel ${i} von ${n}.`,
+          `Te quedaste en la pista ${i} de ${n}.`,
+          `${n}曲中${i}曲目まで再生していました。`,
+        );
   }
 
   async function continueIt() {
@@ -54,7 +71,13 @@
       error =
         err instanceof Error && err.message
           ? err.message
-          : t('It could not be continued.', "Elle n'a pas pu être reprise.");
+          : t(
+              'It could not be continued.',
+              "Elle n'a pas pu être reprise.",
+              'Sie konnte nicht fortgesetzt werden.',
+              'No se pudo continuar.',
+              '続きから再生できませんでした。',
+            );
     }
   }
 
@@ -77,13 +100,13 @@
       {/if}
     </span>
     <button class="ui-btn primary small" type="button" onclick={() => void continueIt()}>
-      {t('Continue', 'Reprendre')}
+      {t('Continue', 'Reprendre', 'Weiter', 'Continuar', '続ける')}
     </button>
     <button
       class="ui-icon-btn"
       type="button"
-      title={t('Close', 'Fermer')}
-      aria-label={t('Close', 'Fermer')}
+      title={closeLabel}
+      aria-label={closeLabel}
       onclick={close}
     >
       <Icon name="close" size={14} />
@@ -97,17 +120,23 @@
         ? t(
             'One track was left out: its file is no longer there.',
             "Une piste a été laissée de côté : son fichier n'est plus là.",
+            'Ein Titel wurde ausgelassen: seine Datei ist nicht mehr da.',
+            'Se omitió una pista: su archivo ya no está.',
+            '1曲を除外しました：ファイルがもう存在しません。',
           )
         : t(
             `${n} tracks were left out: their files are no longer there.`,
             `${n} pistes ont été laissées de côté : leurs fichiers ne sont plus là.`,
+            `${n} Titel wurden ausgelassen: ihre Dateien sind nicht mehr da.`,
+            `Se omitieron ${n} pistas: sus archivos ya no están.`,
+            `${n}曲を除外しました：ファイルがもう存在しません。`,
           )}
     </span>
     <button
       class="ui-icon-btn"
       type="button"
-      title={t('Close', 'Fermer')}
-      aria-label={t('Close', 'Fermer')}
+      title={closeLabel}
+      aria-label={closeLabel}
       onclick={close}
     >
       <Icon name="close" size={14} />

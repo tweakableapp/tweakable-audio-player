@@ -33,7 +33,7 @@
   <p class="message">{message}</p>
   <div class="ui-actions">
     <button class="ui-btn" type="button" onclick={onclose}>
-      {context.t('Cancel', 'Annuler')}
+      {context.t('Cancel', 'Annuler', 'Abbrechen', 'Cancelar', 'キャンセル')}
     </button>
     <button
       class="ui-btn"

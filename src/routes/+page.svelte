@@ -45,9 +45,9 @@
   const { data }: PageProps = $props();
 
   /**
-   * The app's Context: the `context.t(en, fr)` i18n pattern. Every label goes
-   * through it, and its language is the app's OWN setting, switched live from
-   * the app's Settings > Language.
+   * The app's Context: the `context.t(en, fr, de, es, ja)` i18n pattern. Every
+   * label goes through it, and its language is the app's OWN setting, switched
+   * live from the app's Settings > Language.
    */
   const context = getAppContext();
   const lang = () => context.getCurrentLang();
@@ -277,12 +277,20 @@
 <main class="layout">
   <section class="left" style="width:{leftW}px" bind:this={leftEl}>
     <header class="section-head">
-      <h2 class="section-title">{context.t('Streams', 'Flux')}</h2>
+      <h2 class="section-title">
+        {context.t('Streams', 'Flux', 'Streams', 'Emisoras', 'ストリーム')}
+      </h2>
       <button
         class="head-btn"
         type="button"
         aria-haspopup="menu"
-        title={context.t('Add a stream or a separator', 'Ajouter un flux ou un séparateur')}
+        title={context.t(
+          'Add a stream or a separator',
+          'Ajouter un flux ou un séparateur',
+          'Stream oder Trennlinie hinzufügen',
+          'Añadir una emisora o un separador',
+          'ストリームまたは区切りを追加',
+        )}
         onclick={(e) => streamsList?.openAddMenu(e.currentTarget)}
       >
         <Icon name="add" size={16} />
@@ -296,14 +304,28 @@
       onpointerdown={onResizeX}
       role="separator"
       aria-orientation="vertical"
-      aria-label={context.t('Resize left panel', 'Redimensionner le panneau de gauche')}
+      aria-label={context.t(
+        'Resize left panel',
+        'Redimensionner le panneau de gauche',
+        'Größe des linken Bereichs ändern',
+        'Cambiar el tamaño del panel izquierdo',
+        '左パネルのサイズを変更',
+      )}
     ></div>
   </section>
 
   <section class="right">
     <div class="pane-playlist">
       <header class="section-head" bind:this={playlistBarEl}>
-        <h2 class="section-title">{context.t('Playlist', 'Liste de lecture')}</h2>
+        <h2 class="section-title">
+          {context.t(
+            'Playlist',
+            'Liste de lecture',
+            'Wiedergabeliste',
+            'Lista de reproducción',
+            'プレイリスト',
+          )}
+        </h2>
         <div class="head-actions">
           {#if appearancePrefs.zoomControl}
             <div class="head-zoom">
@@ -314,7 +336,13 @@
                 onout={() => zoomPlaylist(-1)}
                 onin={() => zoomPlaylist(1)}
                 onreset={() => (playlistZoom = 1)}
-                what={{ en: 'the playlist', fr: 'la liste' }}
+                what={{
+                  en: 'the playlist',
+                  fr: 'la liste',
+                  de: 'Wiedergabeliste',
+                  es: 'la lista',
+                  ja: 'プレイリスト',
+                }}
               />
             </div>
           {/if}
@@ -326,8 +354,17 @@
             title={context.t(
               'Recent playlists: continue one where you left it',
               "Listes récentes : en reprendre une là où vous l'avez laissée",
+              'Letzte Wiedergabelisten: eine dort fortsetzen, wo du aufgehört hast',
+              'Listas recientes: continúa una donde la dejaste',
+              '最近のプレイリスト：中断したところから続ける',
             )}
-            aria-label={context.t('Recent playlists', 'Listes récentes')}
+            aria-label={context.t(
+              'Recent playlists',
+              'Listes récentes',
+              'Letzte Wiedergabelisten',
+              'Listas recientes',
+              '最近のプレイリスト',
+            )}
             bind:this={recentButton}
             onclick={(e) => toggleRecent(e.currentTarget)}
           >
@@ -341,7 +378,13 @@
               onclick={(e) => playlist?.openFilesMenu(e.currentTarget)}
             >
               <Icon name="folder" size={15} />
-              {context.t('Open files', 'Ouvrir des fichiers')}
+              {context.t(
+                'Open files',
+                'Ouvrir des fichiers',
+                'Dateien öffnen',
+                'Abrir archivos',
+                'ファイルを開く',
+              )}
             </button>
           {/if}
         </div>
@@ -371,7 +414,13 @@
         onpointerdown={onResizeY}
         role="separator"
         aria-orientation="horizontal"
-        aria-label={context.t('Resize the player', 'Redimensionner le lecteur')}
+        aria-label={context.t(
+          'Resize the player',
+          'Redimensionner le lecteur',
+          'Größe des Players ändern',
+          'Cambiar el tamaño del reproductor',
+          'プレーヤーのサイズを変更',
+        )}
       ></div>
       <Player {playback} initialVolume={data?.volume} initialReplayGain={data?.replayGain} />
     </div>

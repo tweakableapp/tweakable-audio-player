@@ -169,7 +169,15 @@ export async function addPaths(
   resume: unknown = null,
 ): Promise<{ items: PlaylistItem[]; added: number; resumable?: RecentPlaylist | null }> {
   if (!Array.isArray(paths) || !paths.every((p) => typeof p === 'string' && path.isAbsolute(p))) {
-    throw new Error(context.t('Invalid file list.', 'Liste de fichiers invalide.'));
+    throw new Error(
+      context.t(
+        'Invalid file list.',
+        'Liste de fichiers invalide.',
+        'Ungültige Dateiliste.',
+        'Lista de archivos no válida.',
+        '無効なファイルリストです。',
+      ),
+    );
   }
   const files: string[] = [];
   for (const p of paths as string[]) await collectAudioFiles(p, files, true);
@@ -206,7 +214,15 @@ export async function addStreamToPlaylist(
   await runInTransaction(context, async (ctx) => {
     const stream = typeof streamId === 'number' ? await getStream(ctx, streamId) : null;
     if (!stream || stream.kind !== 'stream') {
-      throw new Error(context.t('Unknown stream.', 'Flux inconnu.'));
+      throw new Error(
+        context.t(
+          'Unknown stream.',
+          'Flux inconnu.',
+          'Unbekannter Stream.',
+          'Emisora desconocida.',
+          '不明なストリームです。',
+        ),
+      );
     }
     if (replace) {
       await snapshotPlaylist(ctx, resume);
@@ -247,6 +263,9 @@ export async function reorderPlaylist(
         context.t(
           'The playlist changed meanwhile: try again.',
           'La liste de lecture a changé entre-temps : réessayez.',
+          'Die Wiedergabeliste hat sich inzwischen geändert: Versuche es erneut.',
+          'La lista de reproducción cambió mientras tanto: vuelve a intentarlo.',
+          'その間にプレイリストが変更されました：もう一度試してください。',
         ),
       );
     }
@@ -263,7 +282,15 @@ export async function reorderPlaylist(
  */
 export async function removeItems(context: ContextServer, ids: unknown): Promise<PlaylistItem[]> {
   if (!Array.isArray(ids) || !ids.every((id) => Number.isInteger(id))) {
-    throw new Error(context.t('Bad list of items.', "Liste d'éléments invalide."));
+    throw new Error(
+      context.t(
+        'Bad list of items.',
+        "Liste d'éléments invalide.",
+        'Ungültige Liste von Elementen.',
+        'Lista de elementos no válida.',
+        '項目のリストが無効です。',
+      ),
+    );
   }
   await runInTransaction(context, async (ctx) => {
     for (const id of ids as number[]) await deleteItem(ctx, id);
@@ -291,7 +318,15 @@ export async function setDuration(
   seconds: unknown,
 ): Promise<void> {
   if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds <= 0) {
-    throw new Error(context.t('Invalid duration.', 'Durée invalide.'));
+    throw new Error(
+      context.t(
+        'Invalid duration.',
+        'Durée invalide.',
+        'Ungültige Dauer.',
+        'Duración no válida.',
+        '無効な再生時間です。',
+      ),
+    );
   }
   await runInTransaction(context, (ctx) => updateDuration(ctx, id, seconds));
 }
@@ -304,7 +339,15 @@ export async function setDuration(
 export async function removeItemId3(context: ContextServer, id: number): Promise<PlaylistItem[]> {
   const item = await getItem(context, id);
   if (!item || item.kind !== 'track') {
-    throw new Error(context.t('Unknown track.', 'Piste inconnue.'));
+    throw new Error(
+      context.t(
+        'Unknown track.',
+        'Piste inconnue.',
+        'Unbekannter Titel.',
+        'Pista desconocida.',
+        '不明な曲です。',
+      ),
+    );
   }
   try {
     await removeId3(item.source);
@@ -315,8 +358,17 @@ export async function removeItemId3(context: ContextServer, id: number): Promise
         ? context.t(
             'The file could not be changed (read-only, or in use?).',
             "Le fichier n'a pas pu être modifié (en lecture seule, ou utilisé ?).",
+            'Die Datei konnte nicht geändert werden (schreibgeschützt oder in Verwendung?).',
+            'No se pudo modificar el archivo (¿es de solo lectura o está en uso?).',
+            'ファイルを変更できませんでした（読み取り専用か、使用中の可能性があります）。',
           )
-        : context.t('The tags could not be removed.', "Les tags n'ont pas pu être retirés."),
+        : context.t(
+            'The tags could not be removed.',
+            "Les tags n'ont pas pu être retirés.",
+            'Die Tags konnten nicht entfernt werden.',
+            'No se pudieron quitar las etiquetas.',
+            'タグを削除できませんでした。',
+          ),
       { cause: err },
     );
   }

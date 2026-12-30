@@ -147,8 +147,20 @@ export function labelOf(context: ContextServer, items: NewPlaylistItem[]): strin
   }
   const more = items.length - 1;
   return more === 1
-    ? context.t(`${first.title} + 1 more`, `${first.title} + 1 autre`)
-    : context.t(`${first.title} + ${more} more`, `${first.title} + ${more} autres`);
+    ? context.t(
+        `${first.title} + 1 more`,
+        `${first.title} + 1 autre`,
+        `${first.title} + 1 weiterer`,
+        `${first.title} + 1 más`,
+        `${first.title}ほか1件`,
+      )
+    : context.t(
+        `${first.title} + ${more} more`,
+        `${first.title} + ${more} autres`,
+        `${first.title} + ${more} weitere`,
+        `${first.title} + ${more} más`,
+        `${first.title}ほか${more}件`,
+      );
 }
 
 /**
@@ -220,7 +232,13 @@ export async function restoreRecentPlaylist(
 ): Promise<{ items: PlaylistItem[]; index: number; position: number; skipped: number }> {
   const gone = () =>
     new Error(
-      context.t('This recent playlist is no longer there.', "Cette liste récente n'existe plus."),
+      context.t(
+        'This recent playlist is no longer there.',
+        "Cette liste récente n'existe plus.",
+        'Diese zuletzt verwendete Wiedergabeliste ist nicht mehr da.',
+        'Esta lista reciente ya no existe.',
+        'この最近のプレイリストはもう存在しません。',
+      ),
     );
   const row = Number.isInteger(id) ? await getRecent(context, id as number) : null;
   if (!row) throw gone();
@@ -232,7 +250,13 @@ export async function restoreRecentPlaylist(
   }
   if (!kept.length) {
     throw new Error(
-      context.t('None of its files are there any more.', "Aucun de ses fichiers n'est encore là."),
+      context.t(
+        'None of its files are there any more.',
+        "Aucun de ses fichiers n'est encore là.",
+        'Keine ihrer Dateien ist mehr da.',
+        'Ya no está ninguno de sus archivos.',
+        'そのファイルはどれももう存在しません。',
+      ),
     );
   }
   let index = 0;

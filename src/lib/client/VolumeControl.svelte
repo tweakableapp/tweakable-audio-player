@@ -90,8 +90,14 @@
     class="ui-ctl"
     type="button"
     aria-label={muted
-      ? context.t('Unmute', 'Réactiver le son')
-      : context.t('Mute', 'Couper le son')}
+      ? context.t(
+          'Unmute',
+          'Réactiver le son',
+          'Stummschaltung aufheben',
+          'Activar sonido',
+          'ミュート解除',
+        )
+      : context.t('Mute', 'Couper le son', 'Stummschalten', 'Silenciar', 'ミュート')}
     onclick={toggleMute}
   >
     <Icon name={muted || volume === 0 ? 'muted' : 'volume'} />
@@ -106,7 +112,7 @@
       oninput={onInput}
       onpointerdown={onPointerDown}
       style="--fill:{muted ? 0 : volume}%"
-      aria-label={context.t('Volume', 'Volume')}
+      aria-label={context.t('Volume', 'Volume', 'Lautstärke', 'Volumen', '音量')}
     />
     {#if tip}
       <span class="volume-tip" aria-hidden="true">{volume}%</span>

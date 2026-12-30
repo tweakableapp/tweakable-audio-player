@@ -34,7 +34,7 @@ const DEFAULT_MEDIA_SHORTCUTS = {
  * The audio player's main-process pieces. `prefs` / `savePrefs` are main.cjs's
  * own preferences (app-prefs.json); `getMainWindow` returns the app window (or
  * null); `globalShortcuts` is main.cjs's (electron/global-shortcuts.cjs);
- * `t(en, fr)` is main.cjs's translation.
+ * `t(en, fr, de, es, ja)` is main.cjs's translation.
  */
 function createAudioPlayer({ prefs, savePrefs, getMainWindow, globalShortcuts, t }) {
   const appWindow = () => {
@@ -53,10 +53,18 @@ function createAudioPlayer({ prefs, savePrefs, getMainWindow, globalShortcuts, t
   }
 
   const labels = {
-    playPause: () => t('Play / Pause', 'Lecture / Pause'),
-    stop: () => t('Stop', 'Arrêt'),
-    previous: () => t('Previous track', 'Piste précédente'),
-    next: () => t('Next track', 'Piste suivante'),
+    playPause: () =>
+      t(
+        'Play / Pause',
+        'Lecture / Pause',
+        'Abspielen / Pausieren',
+        'Reproducir / Pausar',
+        '再生/一時停止',
+      ),
+    stop: () => t('Stop', 'Arrêt', 'Stoppen', 'Detener', '停止'),
+    previous: () =>
+      t('Previous track', 'Piste précédente', 'Vorheriger Titel', 'Pista anterior', '前の曲'),
+    next: () => t('Next track', 'Piste suivante', 'Nächster Titel', 'Pista siguiente', '次の曲'),
   };
   // A key press reaches the page with the action as the shortcut's id
   // (window.tweakable.shortcuts.onPressed), where the Player does what its own
